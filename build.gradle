@@ -1,0 +1,69 @@
+buildscript {
+    repositories {
+        mavenCentral()
+        maven { url = 'https://maven.minecraftforge.net/' }
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:6.0.54'
+        classpath 'org.spongepowered:mixingradle:0.7.38'
+    }
+}
+
+apply plugin: 'net.minecraftforge.gradle'
+apply plugin: 'org.spongepowered.mixin'
+
+group = 'dev.taczarlite'
+version = '0.3.0'
+base.archivesName = 'tacz-ar-lite-forge-1.20.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+}
+
+mixin {
+    add sourceSets.main, 'tacz_ar_lite.refmap.json'
+    config 'tacz_ar_lite.mixins.json'
+}
+
+def taczJar = providers.gradleProperty('taczJar').map { file(it) }.orNull
+def taczClasses = providers.gradleProperty('taczClasses').map { file(it) }.orNull
+if (taczJar && taczClasses) {
+    throw new GradleException('Set only one of -PtaczJar and -PtaczClasses.')
+}
+
+if (!taczJar && !taczClasses) {
+    def jars = fileTree('libs') { include 'tacz-forge-1.20.1-*.jar' }
+    if (!jars.isEmpty()) taczJar = jars.singleFile
+    else taczClasses = [file('../tacz/build/classes/java/main'), file('../tacz-filtering/build/classes/java/main')]
+            .find { new File(it, 'com/tacz/guns/client/model/bedrock/BedrockPart.class').isFile() }
+}
+def tacz = taczJar ?: taczClasses
+if (!tacz || !(tacz.isFile() || new File(tacz, 'com/tacz/guns/client/model/bedrock/BedrockPart.class').isFile())) {
+    throw new GradleException('Supply TaCZ with -PtaczJar=<release jar> or -PtaczClasses=<mapped classes directory>.')
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.minecraftforge.net/' }
+}
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.3.19'
+    compileOnly files(tacz)
+    testImplementation files(tacz)
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    from(['LICENSE', 'NOTICE', 'LICENSE-AcceleratedRendering.txt']) { into 'META-INF' }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    manifest.attributes('Implementation-Version': project.version, 'MixinConfigs': 'tacz_ar_lite.mixins.json')
+    finalizedBy 'reobfJar'
+}

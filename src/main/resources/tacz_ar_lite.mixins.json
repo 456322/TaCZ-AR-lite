@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "dev.taczarlite.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "tacz_ar_lite.refmap.json",
+  "client": ["RenderStateName", "PartMixin", "ModelMixin", "EntityPassMixin", "FlushMixin"],
+  "injectors": {"defaultRequire": 1}
+}

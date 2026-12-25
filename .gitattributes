@@ -1,0 +1,7 @@
+* text=auto eol=lf
+gradlew.bat text eol=crlf
+*.jar binary
+# Keep the bytes of packaged resources identical on every platform.
+src/main/resources/** -text
+LICENSE* -text
+NOTICE -text

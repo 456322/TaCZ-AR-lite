@@ -1,0 +1,11 @@
+TaCZ-AR-lite / TaCZ加速渲染轻量版
+Copyright (c) 2026 TaCZ-AR-lite contributors
+
+This independent client add-on follows the local-space mesh and per-part
+transform approach of Accelerated Rendering by Argon4W (MIT).
+Upstream: https://github.com/Argon4W/AcceleratedRendering
+Reference revision: 24e12ba016a15275be9aa6f2e06c55ab6e9dd738 (1.20.1)
+The upstream license is included in LICENSE-AcceleratedRendering.txt.
+
+TaCZ, Minecraft and Forge are separate dependencies. Their code and game
+assets are not distributed with this add-on.

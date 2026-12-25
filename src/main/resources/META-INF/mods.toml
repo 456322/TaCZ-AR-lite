@@ -1,0 +1,35 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="tacz_ar_lite"
+version="${file.jarVersion}"
+displayName="TaCZ-AR-lite"
+authors="TaCZ-AR-lite contributors"
+displayTest="IGNORE_ALL_VERSION"
+description='''
+TaCZ加速渲染轻量版
+OpenGL 4.0 indirect rendering for TaCZ gun models.
+'''
+
+[[dependencies.tacz_ar_lite]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.tacz_ar_lite]]
+modId="forge"
+mandatory=true
+versionRange="[47,48)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.tacz_ar_lite]]
+modId="tacz"
+mandatory=true
+versionRange="[1.2.0,1.3)"
+ordering="AFTER"
+side="CLIENT"
