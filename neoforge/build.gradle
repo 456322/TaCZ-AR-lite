@@ -14,7 +14,7 @@ buildscript {
 apply plugin: 'java'
 
 group = 'dev.taczarlite'
-version = '0.4.2'
+version = '0.5'
 base.archivesName = 'tacz-ar-lite-neoforge-1.21.1'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 

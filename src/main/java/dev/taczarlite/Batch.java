@@ -7,7 +7,6 @@ import com.tacz.guns.client.model.bedrock.BedrockCubePerFace;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.model.bedrock.UnshadedVertexConsumer;
 import java.nio.ByteBuffer;
-import java.nio.BufferOverflowException;
 
 /** Render-thread scratch space. Capture the actual compile calls, including repeated bones. */
 final class Batch {
@@ -29,11 +28,15 @@ final class Batch {
 
     boolean add(BedrockPart part, PoseStack.Pose pose, VertexConsumer out, int light, int overlay) {
         if (size == MAX_PARTS) return false;
+        return supported(part) && append(part, pose, out, light, overlay);
+    }
+
+    static boolean supported(BedrockPart part) {
         for (int i = 0; i < part.cubes.size(); ++i) {
             Class<?> type = part.cubes.get(i).getClass();
             if (type != BedrockCubeBox.class && type != BedrockCubePerFace.class) return false;
         }
-        return append(part, pose, out, light, overlay);
+        return true;
     }
 
     boolean addPoly(PolyGeometry part, PoseStack.Pose pose, VertexConsumer out, int light, int overlay) {
@@ -54,40 +57,25 @@ final class Batch {
         return true;
     }
 
-    // std140: mat4, three padded mat3 columns and ivec4. No per-frame vertex uploads.
-    void write(ByteBuffer dst) {
-        dst.clear();
-        writeAt(dst, 0);
-        dst.limit(size * STRIDE);
+    // Only compare duplicate references that would otherwise need a second draw.
+    boolean samePose(int i, int j) {
+        if (lights[i] != lights[j] || overlays[i] != overlays[j]
+                || !poses[i].pose().equals(poses[j].pose())) return false;
+        if (unshaded(i) || unshaded(j)) return outputs[i] == outputs[j];
+        return poses[i].normal().equals(poses[j].normal());
     }
 
-    /**
-     * Writes this batch into a larger pose block without changing the caller's
-     * position or limit. Mesh bone indices remain relative to this batch.
-     */
-    void writeAt(ByteBuffer dst, int firstBone) {
-        if (firstBone < 0) throw new IllegalArgumentException("firstBone must be non-negative");
-        long firstByte = (long) firstBone * STRIDE;
-        long endByte = firstByte + (long) size * STRIDE;
-        if (endByte > dst.capacity()) throw new BufferOverflowException();
-
-        ByteBuffer target = dst;
-        if (endByte > dst.limit() || dst.position() != 0) {
-            target = dst.duplicate().order(dst.order());
-            target.clear();
-        }
-        for (int i = 0; i < size; ++i) {
-            int base = (int) (firstByte + (long) i * STRIDE);
-            poses[i].pose().get(base, target);
-            var normal = outputs[i] instanceof UnshadedVertexConsumer u
-                    ? u.createNormalMatrix() : poses[i].normal();
-            // Use explicit byte offsets for the padded columns across JOML releases.
-            target.putFloat(base + 64, normal.m00()).putFloat(base + 68, normal.m01()).putFloat(base + 72, normal.m02());
-            target.putFloat(base + 80, normal.m10()).putFloat(base + 84, normal.m11()).putFloat(base + 88, normal.m12());
-            target.putFloat(base + 96, normal.m20()).putFloat(base + 100, normal.m21()).putFloat(base + 104, normal.m22());
-            target.putInt(base + 112, overlays[i] & 65535).putInt(base + 116, overlays[i] >>> 16);
-            target.putInt(base + 120, lights[i] & 65535).putInt(base + 124, lights[i] >>> 16);
-        }
+    // Seven std140 vec4s. The 16-bit light and overlay halves are exactly representable as floats.
+    void writeBasis(ByteBuffer dst, int offset, int i) {
+        var m = poses[i].pose();
+        m.get(offset, dst); // Fourth column is replaced by the normal data below.
+        var n = outputs[i] instanceof UnshadedVertexConsumer u ? u.createNormalMatrix() : poses[i].normal();
+        dst.putFloat(offset + 48, n.m00()).putFloat(offset + 52, n.m01()).putFloat(offset + 56, n.m02());
+        dst.putFloat(offset + 60, m.m33());
+        dst.putFloat(offset + 64, n.m10()).putFloat(offset + 68, n.m11()).putFloat(offset + 72, n.m12());
+        dst.putFloat(offset + 80, n.m20()).putFloat(offset + 84, n.m21()).putFloat(offset + 88, n.m22());
+        dst.putFloat(offset + 96, overlays[i] & 65535).putFloat(offset + 100, overlays[i] >>> 16);
+        dst.putFloat(offset + 104, lights[i] & 65535).putFloat(offset + 108, lights[i] >>> 16);
     }
 
     // Capture must be off. Replay only the deferred geometry, never functional callbacks.

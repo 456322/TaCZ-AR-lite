@@ -27,6 +27,9 @@ public final class LiteRenderer {
     private static final Matrix3f inverseView = new Matrix3f(), currentInverse = new Matrix3f();
     private static MultiBufferSource entitySource;
     private static long allocated, drawCalls, polyDraws, instances, uploads, materialBinds;
+    private static final PosePlan plan = new PosePlan();
+    private static final int[] slots = new int[Batch.MAX_PARTS];
+    private static long meshBakes, poseInputs, poseWrites, repeatedParts, slotHits, poseBytes;
     private static int framebuffer;
     private static boolean queued;
     private static long retryAfter;
@@ -35,7 +38,10 @@ public final class LiteRenderer {
     private static final LinkedHashMap<Object, Mesh> MESHES = new LinkedHashMap<>(8, 0.75f, true);
     private static final ByteBuffer POSES = BufferUtils.createByteBuffer(Batch.BYTES);
     private static ShaderInstance shader;
-    private static int ubo;
+    // Rotate storage, not indexed binding points. The shader always reads binding 0.
+    private static final int[] ubos = new int[Math.max(1, Math.min(8,
+            Integer.getInteger("taczarlite.uboSlots", 4)))];
+    private static int nextUbo;
     private static boolean tested;
 
     private LiteRenderer() {}
@@ -67,7 +73,7 @@ public final class LiteRenderer {
         int id = program.getId();
         if (glGetProgrami(id, GL_LINK_STATUS) == GL_TRUE) {
             int block = glGetUniformBlockIndex(id, "Poses");
-            if (program.getUniform("PartStride") != null && program.getUniform("PartBase") != null
+            if (program.getUniform("PartStride") != null && program.getUniform("SlotBase") != null
                     && block != GL_INVALID_INDEX && glGetActiveUniformBlocki(id, block, GL_UNIFORM_BLOCK_DATA_SIZE) == Batch.BYTES
                     && glGetAttribLocation(id, "Position") == 0 && glGetAttribLocation(id, "UV0") == 2
                     && glGetAttribLocation(id, "UV1") == 3 && glGetAttribLocation(id, "Normal") == 5) {
@@ -106,39 +112,50 @@ public final class LiteRenderer {
     private static Mesh mesh(Object root, Batch batch) {
         long now = System.nanoTime();
         Mesh cached = MESHES.get(root);
-        if (cached != null && cached.matches(batch)) {
+        if (cached != null && cached.match(batch, slots)) {
             cached.lastUse = now;
+            slotHits++;
             return cached;
         }
+        if (now < retryAfter) return null;
+        SlotLayout previous = cached == null ? null : cached.layout();
         // A layout change can dispose the VAO still referenced by pending instances.
         if (cached != null) {
             flushPending();
             allocated -= cached.storageBytes();
             MESHES.remove(root).close();
         }
-        if (now < retryAfter) return null;
+        SlotLayout layout = SlotLayout.create(root, batch, previous);
+        if (layout == null || layout.capacity() <= 0) return null;
         Mesh baked;
-        try (Bindings ignored = new Bindings()) {
-            baked = Mesh.bake(batch);
-        }
-        if (baked == null) return null;
-        if ((MESHES.size() >= 256 || allocated + baked.storageBytes() > MAX_BYTES)) {
-            flushPending();
-            var it = MESHES.values().iterator();
-            while (it.hasNext() && (MESHES.size() >= 256 || allocated + baked.storageBytes() > MAX_BYTES)) {
-                Mesh old = it.next();
-                if (now - old.lastUse < KEEP_ALIVE_NS) break;
-                allocated -= old.storageBytes();
-                it.remove();
-                old.close();
+        try (Mesh.Prepared ready = Mesh.prepare(layout)) {
+            if (ready == null || !ready.mesh.match(batch, slots)) return null;
+            baked = ready.mesh;
+            // Check capacity before creating any driver objects. Keep recently used meshes.
+            long bytes = baked.storageBytes();
+            if (MESHES.size() >= 256 || allocated + bytes > MAX_BYTES) {
+                flushPending();
+                var it = MESHES.values().iterator();
+                while (it.hasNext() && (MESHES.size() >= 256 || allocated + bytes > MAX_BYTES)) {
+                    Mesh old = it.next();
+                    if (now - old.lastUse < KEEP_ALIVE_NS) break;
+                    allocated -= old.storageBytes();
+                    it.remove();
+                    old.close();
+                }
+                if (MESHES.size() >= 256 || allocated + bytes > MAX_BYTES) {
+                    retryAfter = System.nanoTime() + KEEP_ALIVE_NS;
+                    return null;
+                }
             }
-            if ((MESHES.size() >= 256 || allocated + baked.storageBytes() > MAX_BYTES)) {
-                retryAfter = now + KEEP_ALIVE_NS;
-                baked.close();
-                return null;
+            if (ready.vertices.hasRemaining()) {
+                try (UploadBindings ignored = new UploadBindings()) {
+                    if (!ready.upload()) return null;
+                }
             }
         }
-        baked.lastUse = now;
+        meshBakes++;
+        baked.lastUse = System.nanoTime();
         MESHES.put(root, baked);
         allocated += baked.storageBytes();
         return baked;
@@ -149,22 +166,24 @@ public final class LiteRenderer {
             boolean defer = tested && source != null && source == entitySource
                     && !glIsEnabled(GL_STENCIL_TEST) && !glIsEnabled(GL_SCISSOR_TEST)
                     && glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING) == framebuffer;
-            if (!defer || !draws.fits(batch.size())) flushPending();
+            if (!defer) flushPending();
             if (shader == null) return false;
             Mesh geometry = mesh(root, batch);
             if (geometry == null || shader == null) {
                 flushPending();
                 return false;
             }
-            if (!geometry.visible(batch, RenderSystem.getProjectionMatrix(), RenderSystem.getModelViewMatrix())) return true;
+            geometry.collect(batch, slots, plan, RenderSystem.getProjectionMatrix(), RenderSystem.getModelViewMatrix());
+            if (plan.size() == 0) return true;
+            plan.prepare();
+            geometry.foldRepeat(batch, plan);
             Platform.inverseView(currentInverse);
-            if (draws.size() != 0 && (!projection.equals(RenderSystem.getProjectionMatrix())
+            if (draws.size() != 0 && (!draws.fits(plan.lanes())
+                    || !projection.equals(RenderSystem.getProjectionMatrix())
                     || !view.equals(RenderSystem.getModelViewMatrix())
                     || !inverseView.equals(currentInverse))) {
-                long low = geometry.visibleLow(), high = geometry.visibleHigh();
                 flushPending();
                 if (shader == null) return false;
-                geometry.restoreVisible(low, high);
             }
             if (draws.size() == 0) {
                 projection.set(RenderSystem.getProjectionMatrix());
@@ -172,8 +191,14 @@ public final class LiteRenderer {
                 inverseView.set(currentInverse);
                 POSES.clear();
             }
-            batch.writeAt(POSES, draws.bones());
-            draws.append(geometry, type, batch.size(), geometry.visibleLow(), geometry.visibleHigh());
+            plan.write(batch, POSES, draws.lanes());
+            for (int s = 0; s < plan.segments(); s++) {
+                draws.append(geometry, type, plan.stride(s), plan.low(s), plan.high(s),
+                        plan.tailLow(), plan.tailHigh());
+            }
+            poseInputs += plan.size();
+            poseWrites += plan.bases();
+            repeatedParts += plan.repeats();
             queued = defer;
             return defer || flushPending();
         } catch (RuntimeException | LinkageError ex) {
@@ -189,80 +214,78 @@ public final class LiteRenderer {
         if (draws.size() == 0) return true;
         ShaderInstance program = shader;
         int submitted = 0;
-        try (Bindings saved = new Bindings()) {
+        try {
             if (program == null || !ready()) return false;
-            if (ubo == 0) {
-                ubo = glGenBuffers();
-                glBindBuffer(GL_UNIFORM_BUFFER, ubo);
-                glBufferData(GL_UNIFORM_BUFFER, Batch.BYTES, GL_STREAM_DRAW);
-                if (ubo == 0 || glGetBufferParameteri(GL_UNIFORM_BUFFER, GL_BUFFER_SIZE) != Batch.BYTES)
-                    throw new IllegalStateException("Could not allocate pose buffer");
-            }
-            POSES.position(0).limit(draws.bones() * Batch.STRIDE);
-            glBindBufferBase(GL_UNIFORM_BUFFER, 0, ubo);
-            glBufferSubData(GL_UNIFORM_BUFFER, 0, POSES);
-            uploads++;
-            var base = program.getUniform("PartBase");
-            var stride = program.getUniform("PartStride");
-            while (submitted < draws.size()) {
-                var first = draws.get(submitted);
-                RenderType type = first.type;
-                type.setupRenderState();
-                try {
-                    String name = ((dev.taczarlite.mixin.RenderStateName) type).lite$getName();
-                    boolean noCull = "entity_cutout_no_cull".equals(name);
-                    ShaderInstance expected = noCull ? GameRenderer.getRendertypeEntityCutoutNoCullShader()
-                            : GameRenderer.getRendertypeEntityCutoutShader();
-                    if (expected == null || RenderSystem.getShader() != expected) {
-                        if (draws.size() == 1 && first.instances == 1) return false;
-                        throw new IllegalStateException("Entity shader changed during a queued pass");
-                    }
-                    // Custom TaCZ state may have per-draw hooks. Never cross a material or UBO boundary.
-                    int end = noCull || "entity_cutout".equals(name)
-                            ? draws.materialEnd(submitted) : submitted + 1;
-                    setUniforms(program);
-                    base.set(first.base);
-                    stride.set(first.stride);
+            try (DrawBindings saved = new DrawBindings()) {
+                POSES.position(0).limit(draws.lanes() * PosePlan.LANE);
+                bindNextPoseBuffer();
+                glBufferSubData(GL_UNIFORM_BUFFER, 0, POSES);
+                uploads++;
+                poseBytes += POSES.limit();
+                var base = program.getUniform("SlotBase");
+                var stride = program.getUniform("PartStride");
+                while (submitted < draws.size()) {
+                    var first = draws.get(submitted);
+                    RenderType type = first.type;
+                    type.setupRenderState();
                     try {
-                        program.apply();
-                        materialBinds++;
-                        if (!tested && glGetError() != GL_NO_ERROR)
-                            throw new IllegalStateException("GL error before first indirect draw");
-                        int previousStride = first.stride;
-                        while (submitted < end) {
-                            var run = draws.get(submitted);
-                            if (run != first) {
-                                base.set(run.base);
-                                base.upload();
-                                if (previousStride != run.stride) {
-                                    stride.set(run.stride);
-                                    stride.upload();
-                                    previousStride = run.stride;
-                                }
-                            }
-                            run.mesh.restoreVisible(run.low, run.high);
-                            run.mesh.draw(run.instances);
-                            ++submitted;
-                            drawCalls++;
-                            if (run.mesh.poly()) polyDraws++;
-                            instances += run.instances;
+                        String name = ((dev.taczarlite.mixin.RenderStateName) type).lite$getName();
+                        boolean noCull = "entity_cutout_no_cull".equals(name);
+                        ShaderInstance expected = noCull ? GameRenderer.getRendertypeEntityCutoutNoCullShader()
+                                : GameRenderer.getRendertypeEntityCutoutShader();
+                        if (expected == null || RenderSystem.getShader() != expected) {
+                            if (draws.size() == 1 && first.instances == 1) return false;
+                            throw new IllegalStateException("Entity shader changed during a queued pass");
                         }
-                        if (!tested) {
-                            int error = glGetError();
-                            if (error != GL_NO_ERROR) {
-                                submitted = 0;
-                                shader = null;
-                                LOG.warn("TaCZ-AR-lite first indirect submission reported GL error {}, disabling", error);
-                                return false;
+                        // Custom TaCZ state may have per-draw hooks. Never cross a material or UBO boundary.
+                        int end = noCull || "entity_cutout".equals(name)
+                                ? draws.materialEnd(submitted) : submitted + 1;
+                        setUniforms(program);
+                        base.set(first.base - first.firstSlot());
+                        stride.set(first.stride);
+                        try {
+                            program.apply();
+                            materialBinds++;
+                            if (!tested && glGetError() != GL_NO_ERROR)
+                                throw new IllegalStateException("GL error before first indirect draw");
+                            int previousStride = first.stride;
+                            Mesh bound = null;
+                            while (submitted < end) {
+                                var run = draws.get(submitted);
+                                if (run != first) {
+                                    base.set(run.base - run.firstSlot());
+                                    base.upload();
+                                    if (previousStride != run.stride) {
+                                        stride.set(run.stride);
+                                        stride.upload();
+                                        previousStride = run.stride;
+                                    }
+                                }
+                                run.mesh.restoreVisible(run.low, run.high, run.tailLow, run.tailHigh);
+                                run.mesh.draw(run.instances, run.mesh != bound);
+                                bound = run.mesh;
+                                ++submitted;
+                                drawCalls++;
+                                if (run.mesh.poly()) polyDraws++;
+                                instances += run.instances;
                             }
-                            tested = true;
-                            LOG.info("TaCZ-AR-lite active: GL 4.0 indexed indirect, {} parts in first draw", first.stride);
+                            if (!tested) {
+                                int error = glGetError();
+                                if (error != GL_NO_ERROR) {
+                                    submitted = 0;
+                                    shader = null;
+                                    LOG.warn("TaCZ-AR-lite first indirect submission reported GL error {}, disabling", error);
+                                    return false;
+                                }
+                                tested = true;
+                                LOG.info("TaCZ-AR-lite active: GL 4.0 indexed indirect, {} pose bytes in first draw", first.stride * PosePlan.LANE);
+                            }
+                        } finally {
+                            program.clear();
                         }
                     } finally {
-                        program.clear();
+                        type.clearRenderState();
                     }
-                } finally {
-                    type.clearRenderState();
                 }
             }
         } catch (RuntimeException | LinkageError failure) {
@@ -270,12 +293,12 @@ public final class LiteRenderer {
             LOG.warn("TaCZ-AR-lite disabled until resource reload", failure);
         } finally {
             try {
-                if (queued && submitted < draws.size()) {
+                if ((queued || submitted > 0) && submitted < draws.size()) {
                     int start = submitted;
                     Platform.replay(vanilla -> {
                         for (int k = start; k < draws.size(); k++) {
                             var r = draws.get(k);
-                            r.mesh.replay(POSES, r.base, r.instances, vanilla.getBuffer(r.type));
+                            r.mesh.replay(POSES, r, vanilla.getBuffer(r.type));
                             vanilla.endBatch(r.type);
                         }
                     });
@@ -303,10 +326,39 @@ public final class LiteRenderer {
         RenderSystem.setupShaderLights(s);
     }
 
-    /** Slot 0 can be a range owned by another mod. Restore both indexed and generic bindings. */
-    private static final class Bindings implements AutoCloseable {
+    private static void bindNextPoseBuffer() {
+        int slot = nextUbo;
+        int id = ubos[slot];
+        if (id == 0) {
+            id = glGenBuffers();
+            if (id == 0) throw new IllegalStateException("Could not create pose buffer");
+            ubos[slot] = id;
+            glBindBuffer(GL_UNIFORM_BUFFER, id);
+            glBufferData(GL_UNIFORM_BUFFER, Batch.BYTES, GL_STREAM_DRAW);
+            if (glGetBufferParameteri(GL_UNIFORM_BUFFER, GL_BUFFER_SIZE) != Batch.BYTES)
+                throw new IllegalStateException("Could not allocate pose buffer");
+        }
+        // glBindBufferBase also selects the generic target for glBufferSubData.
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, id);
+        nextUbo = slot + 1 == ubos.length ? 0 : slot + 1;
+    }
+
+    // Upload changes ARRAY_BUFFER but never touches UBOs. The EBO belongs to the private VAO.
+    private static final class UploadBindings implements AutoCloseable {
         final int vao = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         final int array = glGetInteger(GL_ARRAY_BUFFER_BINDING);
+        final int indirect = glGetInteger(GL_DRAW_INDIRECT_BUFFER_BINDING);
+
+        @Override public void close() {
+            glBindVertexArray(vao);
+            glBindBuffer(GL_ARRAY_BUFFER, array);
+            glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect);
+        }
+    }
+
+    /** Existing VAOs need no ARRAY_BUFFER bind. Slot 0 may be a range owned by another mod. */
+    private static final class DrawBindings implements AutoCloseable {
+        final int vao = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         final int indirect = glGetInteger(GL_DRAW_INDIRECT_BUFFER_BINDING);
         final int uniform = glGetInteger(GL_UNIFORM_BUFFER_BINDING);
         final int slot = glGetIntegeri(GL_UNIFORM_BUFFER_BINDING, 0);
@@ -315,11 +367,10 @@ public final class LiteRenderer {
 
         @Override public void close() {
             glBindVertexArray(vao);
-            glBindBuffer(GL_ARRAY_BUFFER, array);
             glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect);
             if (length > 0) glBindBufferRange(GL_UNIFORM_BUFFER, 0, slot, start, length);
             else glBindBufferBase(GL_UNIFORM_BUFFER, 0, slot);
-            glBindBuffer(GL_UNIFORM_BUFFER, uniform);
+            if (uniform != slot) glBindBuffer(GL_UNIFORM_BUFFER, uniform);
         }
     }
 
@@ -332,8 +383,11 @@ public final class LiteRenderer {
         queued = false;
         MESHES.values().forEach(Mesh::close);
         MESHES.clear();
-        if (ubo != 0) glDeleteBuffers(ubo);
-        ubo = 0;
+        nextUbo = 0;
+        for (int i = 0; i < ubos.length; i++) {
+            if (ubos[i] != 0) glDeleteBuffers(ubos[i]);
+            ubos[i] = 0;
+        }
     }
 
 }

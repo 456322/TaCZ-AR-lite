@@ -35,6 +35,7 @@ final class Mesh implements AutoCloseable {
     // One render-thread staging buffer, shared by all meshes. Never read back GPU data.
     private static ByteBuffer staging;
     private final VisibleIndices indices;
+    private final SlotLayout layout;
     private final Matrix4f clipFromLocal = new Matrix4f();
     private final Matrix4f clipFromView = new Matrix4f();
     long lastUse;
@@ -43,28 +44,27 @@ final class Mesh implements AutoCloseable {
     private int vertexBuffer;
     private int indexBuffer;
     private int indirectBuffer;
-    private int lastInstanceCount = -1;
+    private int lastInstanceCount = -1, lastFirstIndex, lastIndexCount;
 
-    private Mesh(PartGeometry[] parts, VisibleIndices indices) {
+    private Mesh(SlotLayout layout, PartGeometry[] parts, VisibleIndices indices) {
+        this.layout = layout;
         this.parts = parts;
         this.indices = indices;
     }
 
-    /** Returns null when the batch cannot be baked. The caller restores GL bindings. */
-    static Mesh bake(Batch batch) {
-        int partCount = batch.size();
-        int capacity = vertexCapacity(batch);
-        if (capacity <= 0) return null;
-
-        PartGeometry[] parts = new PartGeometry[partCount];
-        int[] ends = new int[partCount];
-        FloatBuffer vertices = MemoryUtil.memAllocFloat(capacity * FLOATS_PER_VERTEX);
+    /** Build once on first use. Do not also replay the same model while waiting for a second copy. */
+    static Prepared prepare(SlotLayout layout) {
+        int n = layout.size();
+        PartGeometry[] parts = new PartGeometry[n];
+        int[] ends = new int[n];
+        FloatBuffer vertices = MemoryUtil.memAllocFloat(layout.capacity() * FLOATS_PER_VERTEX);
+        boolean transferred = false;
         try {
-            PoseStack.Pose identityPose = new PoseStack().last();
+            PoseStack.Pose identity = new PoseStack().last();
             VertexWriter writer = new VertexWriter(vertices);
-            for (int i = 0; i < partCount; i++) {
-                Object part = batch.part(i);
-                boolean unshaded = batch.unshaded(i);
+            for (int i = 0; i < n; i++) {
+                Object part = layout.part(i);
+                boolean unshaded = layout.unshaded(i);
                 BedrockCube[] cubes = null;
                 int first = vertices.position() / FLOATS_PER_VERTEX;
                 int before = writer.emitted;
@@ -76,7 +76,7 @@ final class Mesh implements AutoCloseable {
                     cubes = ((BedrockPart) part).cubes.toArray(new BedrockCube[0]);
                     for (BedrockCube cube : cubes) {
                         int start = writer.emitted;
-                        cube.compile(identityPose, writer, 0, 0, 1, 1, 1, 1);
+                        cube.compile(identity, writer, 0, 0, 1, 1, 1, 1);
                         int emitted = writer.emitted - start;
                         if (emitted > MAX_VERTICES_PER_CUBE || emitted % VERTICES_PER_QUAD != 0) return null;
                     }
@@ -85,26 +85,62 @@ final class Mesh implements AutoCloseable {
                 parts[i] = new PartGeometry(part, unshaded, cubes, writer.emitted - before,
                         PartBounds.from(vertices, first, ends[i] - first));
             }
-
             vertices.flip();
-            Mesh mesh = new Mesh(parts, writer.indices(ends));
+            Mesh mesh = new Mesh(layout, parts, writer.indices(ends));
             if (STATS) GunPipeline.LOG.info("TaCZ-AR-lite bake: {} -> {} vertices, {} -> {} indices, {}-bit",
-                    writer.emitted, ends[partCount - 1], writer.emitted / 4 * 6,
+                    writer.emitted, ends[n - 1], writer.emitted / 4 * 6,
                     mesh.indices.capacityBytes() / mesh.indices.bytesPerIndex(), mesh.indices.bytesPerIndex() * 8);
-            // Cache the layout even if the entire model was made of empty faces.
-            if (!vertices.hasRemaining()) return mesh;
-            boolean uploaded = false;
-            try {
-                uploaded = mesh.upload(vertices);
-                return uploaded ? mesh : null;
-            } finally {
-                if (!uploaded) mesh.close();
-            }
+            Prepared result = new Prepared(mesh, vertices);
+            transferred = true;
+            return result;
         } catch (BufferOverflowException overflow) {
             return null;
         } finally {
+            if (!transferred) MemoryUtil.memFree(vertices);
+        }
+    }
+
+    static final class Prepared implements AutoCloseable {
+        final Mesh mesh;
+        final FloatBuffer vertices;
+
+        private Prepared(Mesh mesh, FloatBuffer vertices) {
+            this.mesh = mesh;
+            this.vertices = vertices;
+        }
+
+        boolean upload() {
+            boolean uploaded = false;
+            try {
+                uploaded = mesh.upload(vertices);
+                return uploaded;
+            } finally {
+                if (!uploaded) mesh.close();
+            }
+        }
+
+        @Override public void close() {
             MemoryUtil.memFree(vertices);
         }
+    }
+
+    static Mesh bake(Batch batch) {
+        SlotLayout layout = SlotLayout.create(null, batch, null);
+        if (layout == null || layout.capacity() == 0) return null;
+        try (Prepared data = prepare(layout)) {
+            if (data == null) return null;
+            return !data.vertices.hasRemaining() || data.upload() ? data.mesh : null;
+        }
+    }
+
+    static int vertexLimit(Object part) {
+        return part instanceof PolyGeometry ? MAX_POLY_VERTICES : MAX_VERTICES;
+    }
+
+    static long vertexCapacity(Object part) {
+        long n = part instanceof PolyGeometry poly ? poly.getVertexCount()
+                : (long) ((BedrockPart) part).cubes.size() * MAX_VERTICES_PER_CUBE;
+        return n < 0 || n % VERTICES_PER_QUAD != 0 ? -1 : n;
     }
 
     static int vertexCapacity(Batch batch) {
@@ -112,8 +148,7 @@ final class Mesh implements AutoCloseable {
         int limit = batch.size() > 0 && batch.part(0) instanceof PolyGeometry ? MAX_POLY_VERTICES : MAX_VERTICES;
         for (int i = 0; i < batch.size(); i++) {
             Object part = batch.part(i);
-            long vertices = part instanceof PolyGeometry poly ? poly.getVertexCount()
-                    : (long) ((BedrockPart) part).cubes.size() * MAX_VERTICES_PER_CUBE;
+            long vertices = vertexCapacity(part);
             if (vertices < 0 || vertices % VERTICES_PER_QUAD != 0 || vertices > limit - total) return -1;
             total += vertices;
         }
@@ -168,42 +203,42 @@ final class Mesh implements AutoCloseable {
         command.put(indexCount).put(instanceCount).put(0).put(0).put(0).flip();
     }
 
-    boolean matches(Batch batch) {
-        if (parts == null || parts.length != batch.size()) {
-            return false;
-        }
-        for (int i = 0; i < parts.length; i++) {
-            PartGeometry saved = parts[i];
-            if (saved.part != batch.part(i) || saved.unshaded != batch.unshaded(i)) return false;
-            if (saved.part instanceof PolyGeometry poly) {
+    SlotLayout layout() { return layout; }
+
+    /** Validate only referenced slots. A hidden part is checked again the first time it reappears. */
+    boolean match(Batch batch, int[] slots) {
+        for (int i = 0; i < batch.size(); i++) {
+            Object part = batch.part(i);
+            int slot = layout.slot(part, batch.unshaded(i));
+            if (slot < 0) return false;
+            PartGeometry saved = parts[slot];
+            if (part instanceof PolyGeometry poly) {
                 if (saved.emitted != poly.getVertexCount()) return false;
-                continue;
-            }
-            BedrockPart part = (BedrockPart) saved.part;
-            if (saved.cubes.length != part.cubes.size()) {
-                return false;
-            }
-            for (int j = 0; j < saved.cubes.length; j++) {
-                if (saved.cubes[j] != part.cubes.get(j)) {
-                    return false;
+            } else {
+                var cubes = ((BedrockPart) part).cubes;
+                if (saved.cubes.length != cubes.size()) return false;
+                for (int j = 0; j < saved.cubes.length; j++) {
+                    if (saved.cubes[j] != cubes.get(j)) return false;
                 }
             }
+            slots[i] = slot;
         }
         return true;
     }
 
-    /** Re-evaluate pose-dependent visibility without changing the mesh cache key. */
-    boolean visible(Batch batch, Matrix4fc projection, Matrix4fc modelView) {
-        if (vertexArray == 0) return false;
+    void collect(Batch batch, int[] slots, PosePlan plan, Matrix4fc projection, Matrix4fc modelView) {
+        plan.reset();
+        if (vertexArray == 0) return;
         clipFromView.set(projection).mul(modelView);
         double bound = PartBounds.rowNorm(projection) * PartBounds.rowNorm(modelView);
-        for (int i = 0; i < parts.length; ++i) {
+        for (int i = 0; i < batch.size(); ++i) {
+            int slot = slots[i];
+            if (!indices.hasGeometry(slot)) continue;
             Matrix4fc pose = batch.pose(i);
-            boolean hidden = CULL && parts[i].bounds.outside(clipFromView.mul(pose, clipFromLocal),
-                    bound * PartBounds.rowNorm(pose));
-            indices.set(i, !hidden);
+            if (CULL && parts[slot].bounds.outside(clipFromView.mul(pose, clipFromLocal),
+                    bound * PartBounds.rowNorm(pose))) continue;
+            plan.add(i, slot);
         }
-        return !indices.empty();
     }
 
     void draw() {
@@ -211,11 +246,18 @@ final class Mesh implements AutoCloseable {
     }
 
     void draw(int instances) {
+        draw(instances, true);
+    }
+
+    void draw(int instances, boolean bind) {
         if (instances <= 0) return;
-        GL40.glBindVertexArray(vertexArray);
-        GL40.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, indirectBuffer);
-        boolean changed = indices.changed();
-        if (changed) {
+        if (bind) {
+            GL40.glBindVertexArray(vertexArray);
+            GL40.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, indirectBuffer);
+        }
+        int firstIndex = indices.changed() ? indices.uploadedSlice() : 0;
+        if (firstIndex < 0) {
+            firstIndex = 0;
             int bytes = indices.capacityBytes();
             if (staging == null || staging.capacity() < bytes) {
                 staging = BufferUtils.createByteBuffer(Integer.highestOneBit(bytes - 1) << 1);
@@ -226,44 +268,60 @@ final class Mesh implements AutoCloseable {
             if (STATS) GunPipeline.LOG.info("TaCZ-AR-lite visible indices: {} / {}", indices.indexCount(),
                     bytes / indices.bytesPerIndex());
         }
-        if (changed || instances != lastInstanceCount) {
+        int count = indices.indexCount();
+        if (firstIndex != lastFirstIndex || count != lastIndexCount || instances != lastInstanceCount) {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 IntBuffer command = stack.mallocInt(COMMAND_INTS);
-                writeIndirectCommand(command, indices.indexCount(), instances);
+                writeIndirectCommand(command, count, instances);
+                command.put(2, firstIndex);
                 GL40.glBufferSubData(GL40.GL_DRAW_INDIRECT_BUFFER, 0, command);
             }
             lastInstanceCount = instances;
+            lastFirstIndex = firstIndex;
+            lastIndexCount = count;
         }
         int type = indices.bytesPerIndex() == 2 ? GL40.GL_UNSIGNED_SHORT : GL40.GL_UNSIGNED_INT;
         GL40.glDrawElementsIndirect(GL40.GL_TRIANGLES, type, 0L);
     }
 
-    long visibleLow() { return indices.visibleLow(); }
-    long visibleHigh() { return indices.visibleHigh(); }
-    void restoreVisible(long low, long high) { indices.restoreVisible(low, high); }
+    void foldRepeat(Batch batch, PosePlan plan) { plan.foldRepeat(batch, indices); }
+
+    void restoreVisible(long low, long high, long tailLow, long tailHigh) {
+        indices.restoreVisible(low, high, tailLow, tailHigh);
+    }
 
     // Rare late failure: rebuild vanilla output from the CPU pose block, never read the GPU.
-    void replay(ByteBuffer poses, int base, int count, VertexConsumer output) {
+    void replay(ByteBuffer poses, DrawList.Run<Mesh, ?> run, VertexConsumer output) {
         var pose = new PoseStack().last();
-        for (int n = 0; n < count; ++n) {
-            for (int i = 0; i < parts.length; ++i) {
-                int offset = (base + n * parts.length + i) * Batch.STRIDE;
-                pose.pose().set(offset, poses);
-                pose.normal().set(
-                        poses.getFloat(offset + 64), poses.getFloat(offset + 68), poses.getFloat(offset + 72),
-                        poses.getFloat(offset + 80), poses.getFloat(offset + 84), poses.getFloat(offset + 88),
-                        poses.getFloat(offset + 96), poses.getFloat(offset + 100), poses.getFloat(offset + 104));
-                int overlay = poses.getInt(offset + 112) | (poses.getInt(offset + 116) << 16);
-                int light = poses.getInt(offset + 120) | (poses.getInt(offset + 124) << 16);
-                VertexConsumer consumer = parts[i].unshaded
-                        ? com.tacz.guns.client.model.bedrock.UnshadedVertexConsumer.wrap(output) : output;
-                Batch.replayPart(parts[i].part, pose, consumer, light, overlay);
+        int first = run.firstSlot();
+        for (int n = 0; n < run.instances; ++n) {
+            int passes = (run.tailLow | run.tailHigh) == 0 ? 1 : 2;
+            for (int pass = 0; pass < passes; pass++) {
+                long low = pass == 0 ? run.low : run.tailLow;
+                long high = pass == 0 ? run.high : run.tailHigh;
+                for (int i = first; i < parts.length; ++i) {
+                    if (((i < 64 ? low : high) & (1L << (i & 63))) == 0) continue;
+                    int slot = (run.base + n * run.stride + i - first) * PosePlan.LANE;
+                    int address = (int) poses.getFloat(slot + 12) * PosePlan.LANE;
+                    pose.pose().set(address, poses);
+                    pose.pose().setColumn(3, new org.joml.Vector4f(poses.getFloat(slot), poses.getFloat(slot + 4),
+                            poses.getFloat(slot + 8), poses.getFloat(address + 60)));
+                    pose.normal().set(
+                            poses.getFloat(address + 48), poses.getFloat(address + 52), poses.getFloat(address + 56),
+                            poses.getFloat(address + 64), poses.getFloat(address + 68), poses.getFloat(address + 72),
+                            poses.getFloat(address + 80), poses.getFloat(address + 84), poses.getFloat(address + 88));
+                    int overlay = (int) poses.getFloat(address + 96) | (int) poses.getFloat(address + 100) << 16;
+                    int light = (int) poses.getFloat(address + 104) | (int) poses.getFloat(address + 108) << 16;
+                    VertexConsumer consumer = parts[i].unshaded
+                            ? com.tacz.guns.client.model.bedrock.UnshadedVertexConsumer.wrap(output) : output;
+                    Batch.replayPart(parts[i].part, pose, consumer, light, overlay);
+                }
             }
         }
     }
 
     long storageBytes() {
-        if (vertexBuffer == 0) return 0;
+        if (indices.vertexCount() == 0) return 0;
         return (long) indices.vertexCount() * STRIDE + indices.capacityBytes()
                 + COMMAND_INTS * (long) Integer.BYTES;
     }

@@ -8,11 +8,13 @@ final class DrawList<M,T> {
         M mesh;
         T type;
         int base, stride, instances;
-        long low, high;
+        long low, high, tailLow, tailHigh;
+
+        int firstSlot() { return PosePlan.firstSlot(low | tailLow, high | tailHigh); }
     }
 
     private final Run<M,T>[] runs;
-    private int size, bones;
+    private int size, lanes;
 
     @SuppressWarnings("unchecked")
     DrawList() {
@@ -21,7 +23,7 @@ final class DrawList<M,T> {
     }
 
     int size() { return size; }
-    int bones() { return bones; }
+    int lanes() { return lanes; }
     Run<M,T> get(int index) { return runs[index]; }
     /** Exclusive end of adjacent runs sharing exactly the same render state. */
     int materialEnd(int first) {
@@ -30,13 +32,17 @@ final class DrawList<M,T> {
         return end;
     }
 
-    boolean fits(int n) { return n > 0 && n <= Batch.MAX_PARTS - bones; }
+    boolean fits(int n) { return n > 0 && n <= PosePlan.LANES - lanes; }
 
-    void append(M mesh, T type, int parts, long low, long high) {
-        if (!fits(parts)) throw new IllegalArgumentException("pose block overflow");
+    void append(M mesh, T type, int stride, long low, long high) {
+        append(mesh, type, stride, low, high, 0, 0);
+    }
+
+    void append(M mesh, T type, int stride, long low, long high, long tailLow, long tailHigh) {
+        if (!fits(stride) || stride < 8) throw new IllegalArgumentException("pose block overflow");
         Run<M,T> prev = size == 0 ? null : runs[size - 1];
         if (prev != null && prev.mesh == mesh && prev.type == type && prev.low == low
-                && prev.high == high && prev.stride == parts) {
+                && prev.high == high && prev.stride == stride && prev.tailLow == tailLow && prev.tailHigh == tailHigh) {
             ++prev.instances;
         } else {
             Run<M,T> r = runs[size++];
@@ -44,11 +50,13 @@ final class DrawList<M,T> {
             r.type = type;
             r.low = low;
             r.high = high;
-            r.stride = parts;
-            r.base = bones;
+            r.tailLow = tailLow;
+            r.tailHigh = tailHigh;
+            r.stride = stride;
+            r.base = lanes;
             r.instances = 1;
         }
-        bones += parts;
+        lanes += stride;
     }
 
     void clear() {
@@ -57,7 +65,7 @@ final class DrawList<M,T> {
             r.mesh = null;
             r.type = null;
         }
-        bones = 0;
+        lanes = 0;
     }
 }
 

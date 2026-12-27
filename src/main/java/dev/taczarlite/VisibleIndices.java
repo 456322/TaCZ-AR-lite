@@ -13,6 +13,7 @@ final class VisibleIndices {
     private final BitSet uploaded;
     private final boolean compact;
     private long lowBits, highBits;
+    private long tailLow, tailHigh, uploadedTailLow, uploadedTailHigh;
 
     VisibleIndices(int[] ends) {
         this(ends, null);
@@ -48,13 +49,39 @@ final class VisibleIndices {
     int vertexCount() { return ends[ends.length - 1]; }
     int capacityBytes() { return indexEnd(ends.length - 1) * bytesPerIndex(); }
     boolean empty() { return visible.isEmpty(); }
-    boolean changed() { return !visible.equals(uploaded); }
+    boolean changed() {
+        return tailLow != uploadedTailLow || tailHigh != uploadedTailHigh || !visible.equals(uploaded);
+    }
+
+    private int count(long low, long high) {
+        int result = 0;
+        for (long mask = low; mask != 0; mask &= mask - 1)
+            result += length(Long.numberOfTrailingZeros(mask));
+        for (long mask = high; mask != 0; mask &= mask - 1)
+            result += length(64 + Long.numberOfTrailingZeros(mask));
+        return result;
+    }
+
+    private int length(int i) { return indexEnd(i) - (i == 0 ? 0 : indexEnd(i - 1)); }
+
+    boolean fits(long low, long high, long extraLow, long extraHigh) {
+        return count(low, high) + count(extraLow, extraHigh) <= indexEnd(ends.length - 1);
+    }
+
     int indexCount() {
-        int count = 0;
-        for (int i = visible.nextSetBit(0); i >= 0; i = visible.nextSetBit(i + 1)) {
-            count += indexEnd(i) - (i == 0 ? 0 : indexEnd(i - 1));
-        }
-        return count;
+        return count(lowBits, highBits) + count(tailLow, tailHigh);
+    }
+
+    // A moving second magazine often needs a contiguous subset of the main draw.
+    // Reuse its uploaded index range without invalidating the larger draw for the next frame.
+    int uploadedSlice() {
+        if ((tailLow | tailHigh) != 0 || empty()) return -1;
+        int first = visible.nextSetBit(0), last = visible.length() - 1, offset = 0;
+        for (int i = uploaded.nextSetBit(0); i >= 0 && i < first; i = uploaded.nextSetBit(i + 1))
+            offset += length(i);
+        for (int i = first; i <= last; i++)
+            if (visible.get(i) != uploaded.get(i)) return -1;
+        return offset;
     }
 
     long visibleLow() {
@@ -67,6 +94,12 @@ final class VisibleIndices {
 
     /** Restores a caller-saved union after checking another instance's pose. */
     void restoreVisible(long low, long high) {
+        restoreVisible(low, high, 0, 0);
+    }
+
+    void restoreVisible(long low, long high, long extraLow, long extraHigh) {
+        tailLow = extraLow;
+        tailHigh = extraHigh;
         if (low == lowBits && high == highBits) return;
         for (int i = 0; i < ends.length; ++i) {
             long bits = i < Long.SIZE ? low : high;
@@ -82,12 +115,23 @@ final class VisibleIndices {
         else highBits = enabled ? highBits | mask : highBits & ~mask;
     }
 
+    boolean hasGeometry(int bone) { return ends[bone] > start(bone); }
     private int start(int bone) { return bone == 0 ? 0 : ends[bone - 1]; }
     private int indexEnd(int bone) { return indexEnds == null ? ends[bone] / 4 * 6 : indexEnds[bone]; }
 
     int write(ByteBuffer dst) {
         dst.clear();
-        for (int i = visible.nextSetBit(0); i >= 0; i = visible.nextSetBit(i + 1)) {
+        writeMask(dst, lowBits, 0);
+        writeMask(dst, highBits, 64);
+        writeMask(dst, tailLow, 0);
+        writeMask(dst, tailHigh, 64);
+        dst.flip();
+        return dst.remaining() / bytesPerIndex();
+    }
+
+    private void writeMask(ByteBuffer dst, long mask, int base) {
+        for (; mask != 0; mask &= mask - 1) {
+            int i = base + Long.numberOfTrailingZeros(mask);
             for (int v = start(i); v < ends[i]; ) {
                 boolean triangle = triangleStarts != null && triangleStarts.get(v);
                 if (compact) {
@@ -100,11 +144,11 @@ final class VisibleIndices {
                 v += triangle ? 3 : 4;
             }
         }
-        dst.flip();
-        return dst.remaining() / bytesPerIndex();
     }
 
     void markUploaded() {
+        uploadedTailLow = tailLow;
+        uploadedTailHigh = tailHigh;
         uploaded.clear();
         uploaded.or(visible);
     }

@@ -22,17 +22,23 @@ public class BatchTest {
         pose.pose().translate(9, 0, 0);
         assertTrue(batch.add(bone, pose, out, 0, 0));
         ByteBuffer bytes = ByteBuffer.allocateDirect(Batch.BYTES).order(ByteOrder.nativeOrder());
-        batch.write(bytes);
+        PosePlan plan = new PosePlan();
+        plan.add(0, 0);
+        plan.add(1, 0);
+        plan.prepare();
+        assertEquals(2, plan.segments());
+        plan.write(batch, bytes, 0);
+        bytes.limit(plan.lanes() * 16);
         assertEquals(256, bytes.remaining());
-        assertEquals(3, bytes.getFloat(48), 0);
-        assertEquals(12, bytes.getFloat(128 + 48), 0);
+        assertEquals(3, bytes.getFloat(0), 0);
+        assertEquals(12, bytes.getFloat(128), 0);
         assertEquals(1, bytes.getFloat(64), 0);
         assertEquals(4, bytes.getFloat(80), 0);
         assertEquals(7, bytes.getFloat(96), 0);
-        assertEquals(3, bytes.getInt(112));
-        assertEquals(10, bytes.getInt(116));
-        assertEquals(16, bytes.getInt(120));
-        assertEquals(224, bytes.getInt(124));
+        assertEquals(3, (int) bytes.getFloat(112));
+        assertEquals(10, (int) bytes.getFloat(116));
+        assertEquals(16, (int) bytes.getFloat(120));
+        assertEquals(224, (int) bytes.getFloat(124));
         batch.reset();
         assertEquals(0, batch.size());
         assertNull(batch.part(0));
@@ -54,16 +60,20 @@ public class BatchTest {
         bytes.limit(Batch.BYTES - 7);
         int oldPosition = bytes.position();
         int oldLimit = bytes.limit();
-        batch.writeAt(bytes, 3);
+        PosePlan plan = new PosePlan();
+        plan.add(0, 0);
+        plan.add(1, 0);
+        plan.prepare();
+        plan.write(batch, bytes, 3 * 8);
 
         assertEquals(oldPosition, bytes.position());
         assertEquals(oldLimit, bytes.limit());
-        assertEquals(3, bytes.getFloat(3 * Batch.STRIDE + 48), 0);
-        assertEquals(12, bytes.getFloat(4 * Batch.STRIDE + 48), 0);
-        assertEquals(10, bytes.getInt(3 * Batch.STRIDE + 116));
-        assertEquals(11, bytes.getInt(4 * Batch.STRIDE + 116));
-        assertEquals(0, bytes.getInt(2 * Batch.STRIDE + 112));
-        assertEquals(0, bytes.getInt(5 * Batch.STRIDE + 112));
+        assertEquals(3, bytes.getFloat(3 * Batch.STRIDE), 0);
+        assertEquals(12, bytes.getFloat(4 * Batch.STRIDE), 0);
+        assertEquals(10, (int) bytes.getFloat(3 * Batch.STRIDE + 116));
+        assertEquals(11, (int) bytes.getFloat(4 * Batch.STRIDE + 116));
+        assertEquals(0, (int) bytes.getFloat(2 * Batch.STRIDE + 112));
+        assertEquals(0, (int) bytes.getFloat(5 * Batch.STRIDE + 112));
     }
 
     @Test public void writeAtRejectsInsufficientCapacityWithoutChangingCallerState() {
@@ -74,7 +84,10 @@ public class BatchTest {
         bytes.position(3);
         bytes.limit(19);
         try {
-            batch.writeAt(bytes, 1);
+            PosePlan plan = new PosePlan();
+            plan.add(0, 0);
+            plan.prepare();
+            plan.write(batch, bytes, 8);
             fail("expected capacity check to fail");
         } catch (java.nio.BufferOverflowException expected) {
             assertEquals(3, bytes.position());
