@@ -16,7 +16,7 @@ final class Batch {
     static final int BYTES = MAX_PARTS * STRIDE;
 
     private final PoseStack.Pose[] poses = new PoseStack.Pose[MAX_PARTS];
-    private final BedrockPart[] parts = new BedrockPart[MAX_PARTS];
+    private final Object[] parts = new Object[MAX_PARTS];
     private final VertexConsumer[] outputs = new VertexConsumer[MAX_PARTS];
     private final int[] lights = new int[MAX_PARTS];
     private final int[] overlays = new int[MAX_PARTS];
@@ -24,7 +24,7 @@ final class Batch {
 
     int size() { return size; }
     org.joml.Matrix4fc pose(int i) { return poses[i].pose(); }
-    BedrockPart part(int i) { return parts[i]; }
+    Object part(int i) { return parts[i]; }
     boolean unshaded(int i) { return outputs[i] instanceof UnshadedVertexConsumer; }
 
     boolean add(BedrockPart part, PoseStack.Pose pose, VertexConsumer out, int light, int overlay) {
@@ -33,6 +33,16 @@ final class Batch {
             Class<?> type = part.cubes.get(i).getClass();
             if (type != BedrockCubeBox.class && type != BedrockCubePerFace.class) return false;
         }
+        return append(part, pose, out, light, overlay);
+    }
+
+    boolean addPoly(PolyGeometry part, PoseStack.Pose pose, VertexConsumer out, int light, int overlay) {
+        if (size == MAX_PARTS) return false;
+        int count = part.getVertexCount();
+        return count > 0 && (count & 3) == 0 && append(part, pose, out, light, overlay);
+    }
+
+    private boolean append(Object part, PoseStack.Pose pose, VertexConsumer out, int light, int overlay) {
         if (poses[size] == null) poses[size] = new PoseStack().last();
         poses[size].pose().set(pose.pose());
         poses[size].normal().set(pose.normal());
@@ -83,7 +93,15 @@ final class Batch {
     // Capture must be off. Replay only the deferred geometry, never functional callbacks.
     void replay() {
         for (int i = 0; i < size; ++i) {
-            parts[i].compile(poses[i], outputs[i], lights[i], overlays[i], 1, 1, 1, 1);
+            replayPart(parts[i], poses[i], outputs[i], lights[i], overlays[i]);
+        }
+    }
+
+    static void replayPart(Object part, PoseStack.Pose pose, VertexConsumer out, int light, int overlay) {
+        if (part instanceof PolyGeometry poly) {
+            poly.compileConsumer(pose, out, light, overlay, 1, 1, 1, 1);
+        } else {
+            ((BedrockPart) part).compile(pose, out, light, overlay, 1, 1, 1, 1);
         }
     }
 

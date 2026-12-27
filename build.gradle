@@ -14,7 +14,8 @@ apply plugin: 'net.minecraftforge.gradle'
 apply plugin: 'org.spongepowered.mixin'
 
 group = 'dev.taczarlite'
-version = '0.3.0'
+version = '0.4.2'
+sourceSets.main.java.srcDir 'src/forge/java'
 base.archivesName = 'tacz-ar-lite-forge-1.20.1'
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
@@ -50,6 +51,7 @@ repositories {
 }
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.19'
+    compileOnly providers.gradleProperty('mixinExtrasJar').map { files(it) }.getOrElse('io.github.llamalad7:mixinextras-common:0.3.6')
     compileOnly files(tacz)
     testImplementation files(tacz)
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'

@@ -23,6 +23,13 @@ final class DrawList<M,T> {
     int size() { return size; }
     int bones() { return bones; }
     Run<M,T> get(int index) { return runs[index]; }
+    /** Exclusive end of adjacent runs sharing exactly the same render state. */
+    int materialEnd(int first) {
+        int end = first + 1;
+        while (end < size && runs[end].type == runs[first].type) ++end;
+        return end;
+    }
+
     boolean fits(int n) { return n > 0 && n <= Batch.MAX_PARTS - bones; }
 
     void append(M mesh, T type, int parts, long low, long high) {

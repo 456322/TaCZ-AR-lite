@@ -1,0 +1,63 @@
+buildscript {
+    repositories {
+        maven { url = 'https://maven.neoforged.net/releases' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+    dependencies {
+        if (!project.hasProperty('neoClientClasspath')) {
+            classpath 'net.neoforged:moddev-gradle:2.0.141'
+        }
+    }
+}
+
+apply plugin: 'java'
+
+group = 'dev.taczarlite'
+version = '0.4.2'
+base.archivesName = 'tacz-ar-lite-neoforge-1.21.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+sourceSets.main.java.srcDir '../src/main/java'
+sourceSets.test.java.srcDir '../src/test/java'
+
+repositories { mavenCentral() }
+
+if (project.hasProperty('neoClientClasspath')) {
+    // One absolute path per line, used to check against a local Mojang-named client offline.
+    dependencies { implementation files(file(project.neoClientClasspath).readLines('UTF-8')) }
+} else {
+    apply plugin: 'net.neoforged.moddev'
+    neoForge {
+        version = '21.1.219'
+        mods {
+            taczarlite { sourceSet sourceSets.main }
+        }
+    }
+}
+
+dependencies {
+    def taczJar = providers.gradleProperty('taczJar').map { file(it) }.orNull
+    if (!taczJar || !taczJar.isFile()) {
+        throw new GradleException('Supply the compatible TaCZ NeoForge jar with -PtaczJar=<path>.')
+    }
+    compileOnly files(taczJar)
+    testImplementation files(taczJar)
+    compileOnly 'io.github.llamalad7:mixinextras-neoforge:0.3.6'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-proc:none')
+}
+
+jar {
+    from('../LICENSE') { into 'META-INF' }
+    from('../NOTICE') { into 'META-INF' }
+    from('../LICENSE-AcceleratedRendering.txt') { into 'META-INF' }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    manifest.attributes('Implementation-Version': project.version,
+            'Implementation-Title': 'TaCZ-AR-lite')
+}

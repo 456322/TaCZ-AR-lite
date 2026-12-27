@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.taczarlite.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "RenderStateName",
+    "PartMixin",
+    "ModelMixin",
+    "EntityPassMixin",
+    "FlushMixin",
+    "CubeMixin",
+    "PolyMeshMixin",
+    "PolyModelMixin",
+    "ScopeLensMixin",
+    "BufferBuilderAccessor"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

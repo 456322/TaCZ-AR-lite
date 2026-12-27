@@ -3,5 +3,7 @@ gradlew.bat text eol=crlf
 *.jar binary
 # Keep the bytes of packaged resources identical on every platform.
 src/main/resources/** -text
+neoforge/src/main/resources/** -text
+*.mixins.json whitespace=cr-at-eol
 LICENSE* -text
 NOTICE -text

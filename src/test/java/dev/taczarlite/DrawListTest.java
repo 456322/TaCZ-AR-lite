@@ -39,5 +39,23 @@ public class DrawListTest {
         list.append(a,b,128,0,-1);
         list.append(a,b,1,1,0);
     }
+
+    @Test public void onlyAdjacentIdenticalMaterialsShareState() {
+        Object type = new String("cutout");
+        list.append(a,type,2,1,0);
+        list.append(b,type,3,7,0);
+        list.append(b,type,3,7,0);
+        list.append(a,new String("cutout"),2,1,0);
+        list.append(b,type,3,7,0);
+        assertEquals(2,list.materialEnd(0));
+        assertEquals(2,list.get(1).base);
+        assertEquals(3,list.get(1).stride);
+        assertEquals(2,list.get(1).instances);
+        assertEquals(3,list.materialEnd(2));
+        assertEquals(4,list.materialEnd(3));
+        list.clear();
+        list.append(a,type,1,1,0);
+        assertEquals(1,list.materialEnd(0));
+    }
 }
 

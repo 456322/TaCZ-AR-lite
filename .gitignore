@@ -19,3 +19,8 @@
 /.cubes/
 /.void/
 /.stage-javap.txt
+
+/.compat/
+/neoforge/.gradle/
+/neoforge/build/
+/neoforge/logs/

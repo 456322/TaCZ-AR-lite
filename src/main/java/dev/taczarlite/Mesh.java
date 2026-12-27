@@ -15,6 +15,7 @@ import java.nio.BufferOverflowException;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.util.BitSet;
 
 final class Mesh implements AutoCloseable {
     private static final int MAX_VERTICES = 262144;
@@ -23,8 +24,13 @@ final class Mesh implements AutoCloseable {
     static final int FLOATS_PER_VERTEX = 9;
     private static final int STRIDE = FLOATS_PER_VERTEX * Float.BYTES;
     private static final int COMMAND_INTS = 5;
+    // Mesh Loader emits triangles padded to quads. Bound dense meshes by the existing
+    // resident budget, including the worst case of six 32-bit indices per quad.
+    static final int MAX_POLY_VERTICES = (int) ((LiteRenderer.MAX_BYTES - COMMAND_INTS * Integer.BYTES)
+            / (4 * STRIDE + 6 * Integer.BYTES)) * 4;
 
     private static final boolean CULL = !Boolean.getBoolean("taczarlite.disableCulling");
+    private static final boolean COMPACT_TRIANGLES = !Boolean.getBoolean("taczarlite.disableTriangleCompaction");
     private static final boolean STATS = Boolean.getBoolean("taczarlite.cullStats");
     // One render-thread staging buffer, shared by all meshes. Never read back GPU data.
     private static ByteBuffer staging;
@@ -39,57 +45,52 @@ final class Mesh implements AutoCloseable {
     private int indirectBuffer;
     private int lastInstanceCount = -1;
 
-    private Mesh(PartGeometry[] parts, int[] ends) {
+    private Mesh(PartGeometry[] parts, VisibleIndices indices) {
         this.parts = parts;
-        this.indices = new VisibleIndices(ends);
+        this.indices = indices;
     }
 
     /** Returns null when the batch cannot be baked. The caller restores GL bindings. */
     static Mesh bake(Batch batch) {
         int partCount = batch.size();
-        int cubeCount = 0;
-        for (int i = 0; i < partCount; i++) {
-            int count = batch.part(i).cubes.size();
-            if (count > MAX_VERTICES / MAX_VERTICES_PER_CUBE - cubeCount) {
-                return null;
-            }
-            cubeCount += count;
-        }
-        if (cubeCount == 0) {
-            return null;
-        }
+        int capacity = vertexCapacity(batch);
+        if (capacity <= 0) return null;
 
         PartGeometry[] parts = new PartGeometry[partCount];
         int[] ends = new int[partCount];
-        FloatBuffer vertices = MemoryUtil.memAllocFloat(cubeCount * MAX_VERTICES_PER_CUBE * FLOATS_PER_VERTEX);
+        FloatBuffer vertices = MemoryUtil.memAllocFloat(capacity * FLOATS_PER_VERTEX);
         try {
             PoseStack.Pose identityPose = new PoseStack().last();
             VertexWriter writer = new VertexWriter(vertices);
             for (int i = 0; i < partCount; i++) {
-                BedrockPart part = batch.part(i);
+                Object part = batch.part(i);
                 boolean unshaded = batch.unshaded(i);
-                BedrockCube[] cubes = part.cubes.toArray(new BedrockCube[part.cubes.size()]);
+                BedrockCube[] cubes = null;
                 int first = vertices.position() / FLOATS_PER_VERTEX;
-                writer.setBone(i, unshaded);
-                for (BedrockCube cube : cubes) {
-                    int start = writer.emitted;
-                    cube.compile(identityPose, writer, 0, 0, 1, 1, 1, 1);
-                    int emitted = writer.emitted - start;
-                    // Face compaction can omit some or all of the six quads.
-                    if (emitted > MAX_VERTICES_PER_CUBE || emitted % VERTICES_PER_QUAD != 0) {
-                        return null;
+                int before = writer.emitted;
+                writer.setBone(i, unshaded, part instanceof PolyGeometry);
+                if (part instanceof PolyGeometry poly) {
+                    poly.compileForAcceleratedMesh(writer, 0);
+                    if (writer.emitted - before != poly.getVertexCount()) return null;
+                } else {
+                    cubes = ((BedrockPart) part).cubes.toArray(new BedrockCube[0]);
+                    for (BedrockCube cube : cubes) {
+                        int start = writer.emitted;
+                        cube.compile(identityPose, writer, 0, 0, 1, 1, 1, 1);
+                        int emitted = writer.emitted - start;
+                        if (emitted > MAX_VERTICES_PER_CUBE || emitted % VERTICES_PER_QUAD != 0) return null;
                     }
                 }
                 ends[i] = vertices.position() / FLOATS_PER_VERTEX;
-                parts[i] = new PartGeometry(part, unshaded, cubes,
+                parts[i] = new PartGeometry(part, unshaded, cubes, writer.emitted - before,
                         PartBounds.from(vertices, first, ends[i] - first));
             }
 
             vertices.flip();
-            Mesh mesh = new Mesh(parts, ends);
+            Mesh mesh = new Mesh(parts, writer.indices(ends));
             if (STATS) GunPipeline.LOG.info("TaCZ-AR-lite bake: {} -> {} vertices, {} -> {} indices, {}-bit",
                     writer.emitted, ends[partCount - 1], writer.emitted / 4 * 6,
-                    ends[partCount - 1] / 4 * 6, mesh.indices.bytesPerIndex() * 8);
+                    mesh.indices.capacityBytes() / mesh.indices.bytesPerIndex(), mesh.indices.bytesPerIndex() * 8);
             // Cache the layout even if the entire model was made of empty faces.
             if (!vertices.hasRemaining()) return mesh;
             boolean uploaded = false;
@@ -105,6 +106,21 @@ final class Mesh implements AutoCloseable {
             MemoryUtil.memFree(vertices);
         }
     }
+
+    static int vertexCapacity(Batch batch) {
+        long total = 0;
+        int limit = batch.size() > 0 && batch.part(0) instanceof PolyGeometry ? MAX_POLY_VERTICES : MAX_VERTICES;
+        for (int i = 0; i < batch.size(); i++) {
+            Object part = batch.part(i);
+            long vertices = part instanceof PolyGeometry poly ? poly.getVertexCount()
+                    : (long) ((BedrockPart) part).cubes.size() * MAX_VERTICES_PER_CUBE;
+            if (vertices < 0 || vertices % VERTICES_PER_QUAD != 0 || vertices > limit - total) return -1;
+            total += vertices;
+        }
+        return (int) total;
+    }
+
+    boolean poly() { return parts[0].part instanceof PolyGeometry; }
 
     private boolean upload(FloatBuffer vertices) {
         vertexArray = GL40.glGenVertexArrays();
@@ -158,8 +174,13 @@ final class Mesh implements AutoCloseable {
         }
         for (int i = 0; i < parts.length; i++) {
             PartGeometry saved = parts[i];
-            BedrockPart part = batch.part(i);
-            if (saved.part != part || saved.unshaded != batch.unshaded(i) || saved.cubes.length != part.cubes.size()) {
+            if (saved.part != batch.part(i) || saved.unshaded != batch.unshaded(i)) return false;
+            if (saved.part instanceof PolyGeometry poly) {
+                if (saved.emitted != poly.getVertexCount()) return false;
+                continue;
+            }
+            BedrockPart part = (BedrockPart) saved.part;
+            if (saved.cubes.length != part.cubes.size()) {
                 return false;
             }
             for (int j = 0; j < saved.cubes.length; j++) {
@@ -236,7 +257,7 @@ final class Mesh implements AutoCloseable {
                 int light = poses.getInt(offset + 120) | (poses.getInt(offset + 124) << 16);
                 VertexConsumer consumer = parts[i].unshaded
                         ? com.tacz.guns.client.model.bedrock.UnshadedVertexConsumer.wrap(output) : output;
-                parts[i].part.compile(pose, consumer, light, overlay, 1, 1, 1, 1);
+                Batch.replayPart(parts[i].part, pose, consumer, light, overlay);
             }
         }
     }
@@ -268,14 +289,16 @@ final class Mesh implements AutoCloseable {
         parts = null;
     }
 
-    private record PartGeometry(BedrockPart part, boolean unshaded, BedrockCube[] cubes, PartBounds bounds) {
+    private record PartGeometry(Object part, boolean unshaded, BedrockCube[] cubes, int emitted, PartBounds bounds) {
     }
 
-    static final class VertexWriter implements VertexConsumer {
+    static final class VertexWriter extends VertexAdapter {
         private final FloatBuffer vertices;
         private int bone;
         private int emitted;
         private boolean unshaded;
+        private boolean compactTriangles;
+        private BitSet triangleStarts;
         private float x, y, z, u, v, nx, ny, nz;
 
         VertexWriter(FloatBuffer vertices) {
@@ -283,8 +306,17 @@ final class Mesh implements AutoCloseable {
         }
 
         void setBone(int bone, boolean unshaded) {
+            setBone(bone, unshaded, false);
+        }
+
+        void setBone(int bone, boolean unshaded, boolean poly) {
             this.bone = bone;
             this.unshaded = unshaded;
+            compactTriangles = COMPACT_TRIANGLES && poly;
+        }
+
+        VisibleIndices indices(int[] ends) {
+            return new VisibleIndices(ends, triangleStarts);
         }
 
         @Override
@@ -319,33 +351,26 @@ final class Mesh implements AutoCloseable {
                 vertices.put(nx).put(ny).put(nz);
             }
             vertices.put(bone);
-            if (++emitted % VERTICES_PER_QUAD == 0 && CULL) {
-                int first = vertices.position() - VERTICES_PER_QUAD * FLOATS_PER_VERTEX;
-                if (FaceCull.degenerate(vertices, first)) vertices.position(first);
+            if (++emitted % VERTICES_PER_QUAD != 0 || !CULL) return;
+            int first = vertices.position() - VERTICES_PER_QUAD * FLOATS_PER_VERTEX;
+            if (FaceCull.degenerate(vertices, first)) {
+                vertices.position(first);
+                return;
             }
-        }
-
-        @Override
-        public VertexConsumer color(int red, int green, int blue, int alpha) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer overlayCoords(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer uv2(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public void defaultColor(int red, int green, int blue, int alpha) {
-        }
-
-        @Override
-        public void unsetDefaultColor() {
+            if (!compactTriangles) return;
+            int triangle = FaceCull.paddedTriangle(vertices, first);
+            if (triangle == 0) return;
+            if (triangle == FaceCull.KEEP_SECOND) {
+                // Preserve the original C, D, A order, including each vertex's UV and normal.
+                for (int i = 0; i < FLOATS_PER_VERTEX; ++i) {
+                    int a = first + i, b = a + FLOATS_PER_VERTEX, c = b + FLOATS_PER_VERTEX;
+                    float saved = vertices.get(a);
+                    vertices.put(a, vertices.get(c)).put(b, vertices.get(c + FLOATS_PER_VERTEX)).put(c, saved);
+                }
+            }
+            vertices.position(first + 3 * FLOATS_PER_VERTEX);
+            if (triangleStarts == null) triangleStarts = new BitSet();
+            triangleStarts.set(first / FLOATS_PER_VERTEX);
         }
     }
 }

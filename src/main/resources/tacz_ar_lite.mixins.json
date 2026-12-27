@@ -4,6 +4,6 @@
   "package": "dev.taczarlite.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "tacz_ar_lite.refmap.json",
-  "client": ["RenderStateName", "PartMixin", "ModelMixin", "EntityPassMixin", "FlushMixin"],
+  "client": ["RenderStateName", "PartMixin", "ModelMixin", "EntityPassMixin", "FlushMixin", "CubeMixin", "PolyMeshMixin", "PolyModelMixin", "ScopeLensMixin"],
   "injectors": {"defaultRequire": 1}
 }

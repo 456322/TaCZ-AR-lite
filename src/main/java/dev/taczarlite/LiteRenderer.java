@@ -2,22 +2,12 @@ package dev.taczarlite;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.tacz.guns.client.model.bedrock.BedrockPart;
-import com.tacz.guns.compat.oculus.OculusCompat;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Matrix3f;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterShadersEvent;
-import net.minecraftforge.event.GameShuttingDownEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL;
 
@@ -28,22 +18,21 @@ import java.util.LinkedHashMap;
 import static dev.taczarlite.GunPipeline.LOG;
 import static org.lwjgl.opengl.GL40C.*;
 
-@Mod.EventBusSubscriber(modid = TaczArLite.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class LiteRenderer {
     // Bound by allocated geometry, not the number of different guns in the shot.
-    private static final long MAX_BYTES = 32L << 20;
+    static final long MAX_BYTES = 32L << 20;
     private static final boolean BATCHING = !Boolean.getBoolean("taczarlite.disableBatching");
     private static final DrawList<Mesh, RenderType> draws = new DrawList<>();
     private static final Matrix4f projection = new Matrix4f(), view = new Matrix4f();
-    private static final Matrix3f inverseView = new Matrix3f();
+    private static final Matrix3f inverseView = new Matrix3f(), currentInverse = new Matrix3f();
     private static MultiBufferSource entitySource;
-    private static long allocated, drawCalls, instances, uploads;
+    private static long allocated, drawCalls, polyDraws, instances, uploads, materialBinds;
     private static int framebuffer;
     private static boolean queued;
     private static long retryAfter;
     // Never churn a full set of live guns and attachments on every frame.
     private static final long KEEP_ALIVE_NS = 250_000_000L;
-    private static final LinkedHashMap<BedrockPart, Mesh> MESHES = new LinkedHashMap<>(8, 0.75f, true);
+    private static final LinkedHashMap<Object, Mesh> MESHES = new LinkedHashMap<>(8, 0.75f, true);
     private static final ByteBuffer POSES = BufferUtils.createByteBuffer(Batch.BYTES);
     private static ShaderInstance shader;
     private static int ubo;
@@ -51,10 +40,11 @@ public final class LiteRenderer {
 
     private LiteRenderer() {}
 
-    @SubscribeEvent
-    public static void register(RegisterShadersEvent event) {
+    static void register(net.minecraft.server.packs.resources.ResourceProvider resources,
+                         java.util.function.Consumer<ShaderInstance> register) {
         release();
-        if (Boolean.getBoolean("taczarlite.disabled") || ModList.get().isLoaded("acceleratedrendering")) {
+        ShaderPacks.reload();
+        if (Platform.disabled()) {
             LOG.info("TaCZ-AR-lite inactive (disabled or Accelerated Rendering installed)");
             return;
         }
@@ -65,15 +55,15 @@ public final class LiteRenderer {
             return;
         }
         try {
-            var program = new ShaderInstance(event.getResourceProvider(),
-                    new ResourceLocation(TaczArLite.ID, "gun"), DefaultVertexFormat.NEW_ENTITY);
-            event.registerShader(program, LiteRenderer::install);
+            LensCrop.reload(resources);
+            var program = new ShaderInstance(resources, Platform.shaderId(), DefaultVertexFormat.NEW_ENTITY);
+            register.accept(program);
         } catch (IOException | RuntimeException | LinkageError failure) {
             LOG.warn("TaCZ-AR-lite shader unavailable, using TaCZ", failure);
         }
     }
 
-    private static void install(ShaderInstance program) {
+    static void install(ShaderInstance program) {
         int id = program.getId();
         if (glGetProgrami(id, GL_LINK_STATUS) == GL_TRUE) {
             int block = glGetUniformBlockIndex(id, "Poses");
@@ -90,14 +80,15 @@ public final class LiteRenderer {
     }
 
     static boolean ready() {
-        return shader != null && !OculusCompat.isUsingRenderPack();
+        return shader != null && ShaderPacks.pass() == ShaderPacks.Pass.PLAIN;
     }
 
 
     /** Only world-entity cutouts are collected. Hands, scopes and callbacks stay immediate. */
     public static void beginEntities(MultiBufferSource source) {
-        if (!BATCHING || !ready() || source == null || !RenderSystem.isOnRenderThread()) return;
+        if (!RenderSystem.isOnRenderThread()) return;
         endEntities();
+        if (!BATCHING || !ready() || source == null) return;
         framebuffer = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
         entitySource = source;
     }
@@ -112,7 +103,7 @@ public final class LiteRenderer {
         if (source == entitySource && RenderSystem.isOnRenderThread()) flushPending();
     }
 
-    private static Mesh mesh(BedrockPart root, Batch batch) {
+    private static Mesh mesh(Object root, Batch batch) {
         long now = System.nanoTime();
         Mesh cached = MESHES.get(root);
         if (cached != null && cached.matches(batch)) {
@@ -153,7 +144,7 @@ public final class LiteRenderer {
         return baked;
     }
 
-    static boolean draw(BedrockPart root, Batch batch, RenderType type, MultiBufferSource source) {
+    static boolean draw(Object root, Batch batch, RenderType type, MultiBufferSource source) {
         try {
             boolean defer = tested && source != null && source == entitySource
                     && !glIsEnabled(GL_STENCIL_TEST) && !glIsEnabled(GL_SCISSOR_TEST)
@@ -166,9 +157,10 @@ public final class LiteRenderer {
                 return false;
             }
             if (!geometry.visible(batch, RenderSystem.getProjectionMatrix(), RenderSystem.getModelViewMatrix())) return true;
+            Platform.inverseView(currentInverse);
             if (draws.size() != 0 && (!projection.equals(RenderSystem.getProjectionMatrix())
                     || !view.equals(RenderSystem.getModelViewMatrix())
-                    || !inverseView.equals(RenderSystem.getInverseViewRotationMatrix()))) {
+                    || !inverseView.equals(currentInverse))) {
                 long low = geometry.visibleLow(), high = geometry.visibleHigh();
                 flushPending();
                 if (shader == null) return false;
@@ -177,7 +169,7 @@ public final class LiteRenderer {
             if (draws.size() == 0) {
                 projection.set(RenderSystem.getProjectionMatrix());
                 view.set(RenderSystem.getModelViewMatrix());
-                inverseView.set(RenderSystem.getInverseViewRotationMatrix());
+                inverseView.set(currentInverse);
                 POSES.clear();
             }
             batch.writeAt(POSES, draws.bones());
@@ -198,7 +190,7 @@ public final class LiteRenderer {
         ShaderInstance program = shader;
         int submitted = 0;
         try (Bindings saved = new Bindings()) {
-            if (program == null) return false;
+            if (program == null || !ready()) return false;
             if (ubo == 0) {
                 ubo = glGenBuffers();
                 glBindBuffer(GL_UNIFORM_BUFFER, ubo);
@@ -210,26 +202,51 @@ public final class LiteRenderer {
             glBindBufferBase(GL_UNIFORM_BUFFER, 0, ubo);
             glBufferSubData(GL_UNIFORM_BUFFER, 0, POSES);
             uploads++;
-            for (int k = 0; k < draws.size(); k++) {
-                var run = draws.get(k);
-                run.mesh.restoreVisible(run.low, run.high);
-                run.type.setupRenderState();
+            var base = program.getUniform("PartBase");
+            var stride = program.getUniform("PartStride");
+            while (submitted < draws.size()) {
+                var first = draws.get(submitted);
+                RenderType type = first.type;
+                type.setupRenderState();
                 try {
-                    if (RenderSystem.getShader() != GameRenderer.getRendertypeEntityCutoutShader()) {
-                        if (draws.size() == 1 && run.instances == 1) return false;
+                    String name = ((dev.taczarlite.mixin.RenderStateName) type).lite$getName();
+                    boolean noCull = "entity_cutout_no_cull".equals(name);
+                    ShaderInstance expected = noCull ? GameRenderer.getRendertypeEntityCutoutNoCullShader()
+                            : GameRenderer.getRendertypeEntityCutoutShader();
+                    if (expected == null || RenderSystem.getShader() != expected) {
+                        if (draws.size() == 1 && first.instances == 1) return false;
                         throw new IllegalStateException("Entity shader changed during a queued pass");
                     }
+                    // Custom TaCZ state may have per-draw hooks. Never cross a material or UBO boundary.
+                    int end = noCull || "entity_cutout".equals(name)
+                            ? draws.materialEnd(submitted) : submitted + 1;
                     setUniforms(program);
-                    program.getUniform("PartBase").set(run.base);
-                    program.getUniform("PartStride").set(run.stride);
+                    base.set(first.base);
+                    stride.set(first.stride);
                     try {
                         program.apply();
+                        materialBinds++;
                         if (!tested && glGetError() != GL_NO_ERROR)
                             throw new IllegalStateException("GL error before first indirect draw");
-                        run.mesh.draw(run.instances);
-                        submitted = k + 1;
-                        drawCalls++;
-                        instances += run.instances;
+                        int previousStride = first.stride;
+                        while (submitted < end) {
+                            var run = draws.get(submitted);
+                            if (run != first) {
+                                base.set(run.base);
+                                base.upload();
+                                if (previousStride != run.stride) {
+                                    stride.set(run.stride);
+                                    stride.upload();
+                                    previousStride = run.stride;
+                                }
+                            }
+                            run.mesh.restoreVisible(run.low, run.high);
+                            run.mesh.draw(run.instances);
+                            ++submitted;
+                            drawCalls++;
+                            if (run.mesh.poly()) polyDraws++;
+                            instances += run.instances;
+                        }
                         if (!tested) {
                             int error = glGetError();
                             if (error != GL_NO_ERROR) {
@@ -239,13 +256,13 @@ public final class LiteRenderer {
                                 return false;
                             }
                             tested = true;
-                            LOG.info("TaCZ-AR-lite active: GL 4.0 indexed indirect, {} parts in first draw", run.stride);
+                            LOG.info("TaCZ-AR-lite active: GL 4.0 indexed indirect, {} parts in first draw", first.stride);
                         }
                     } finally {
                         program.clear();
                     }
                 } finally {
-                    run.type.clearRenderState();
+                    type.clearRenderState();
                 }
             }
         } catch (RuntimeException | LinkageError failure) {
@@ -254,14 +271,14 @@ public final class LiteRenderer {
         } finally {
             try {
                 if (queued && submitted < draws.size()) {
-                    shader = null;
-                    LOG.warn("TaCZ-AR-lite replaying pending entity draws through TaCZ");
-                    var vanilla = MultiBufferSource.immediate(new com.mojang.blaze3d.vertex.BufferBuilder(256));
-                    for (int k = submitted; k < draws.size(); k++) {
-                        var r = draws.get(k);
-                        r.mesh.replay(POSES, r.base, r.instances, vanilla.getBuffer(r.type));
-                        vanilla.endBatch(r.type);
-                    }
+                    int start = submitted;
+                    Platform.replay(vanilla -> {
+                        for (int k = start; k < draws.size(); k++) {
+                            var r = draws.get(k);
+                            r.mesh.replay(POSES, r.base, r.instances, vanilla.getBuffer(r.type));
+                            vanilla.endBatch(r.type);
+                        }
+                    });
                 }
             } finally {
                 queued = false;
@@ -277,7 +294,7 @@ public final class LiteRenderer {
         s.setSampler("Sampler2", RenderSystem.getShaderTexture(2));
         s.MODEL_VIEW_MATRIX.set(view);
         s.PROJECTION_MATRIX.set(projection);
-        s.INVERSE_VIEW_ROTATION_MATRIX.set(inverseView);
+        Platform.setInverseView(s, inverseView);
         s.COLOR_MODULATOR.set(RenderSystem.getShaderColor());
         s.FOG_START.set(RenderSystem.getShaderFogStart());
         s.FOG_END.set(RenderSystem.getShaderFogEnd());
@@ -306,7 +323,7 @@ public final class LiteRenderer {
         }
     }
 
-    private static void release() {
+    static void release() {
         shader = null; // GameRenderer owns the registered ShaderInstance.
         tested = false;
         draws.clear();
@@ -319,14 +336,4 @@ public final class LiteRenderer {
         ubo = 0;
     }
 
-    @Mod.EventBusSubscriber(modid = TaczArLite.ID, value = Dist.CLIENT)
-    public static final class Cleanup {
-        @SubscribeEvent public static void stage(RenderLevelStageEvent event) {
-            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) endEntities();
-        }
-
-        @SubscribeEvent public static void shutdown(GameShuttingDownEvent event) {
-            if (RenderSystem.isOnRenderThread()) release();
-        }
-    }
 }

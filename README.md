@@ -1,8 +1,8 @@
 # TaCZ-AR-lite
 
-**TaCZ 加速渲染轻量版** 是 Minecraft Java 版 1.20.1 的 Forge 客户端附属模组。它保留 TaCZ 的模型遍历、动画和材质选择，使用 OpenGL 4.0 索引间接绘制，批量提交世界实体阶段的兼容枪械。
+**TaCZ 加速渲染轻量版** 是 TaCZ 的客户端附属模组，支持 Forge 1.20.1 和 NeoForge 1.21.1。它保留 TaCZ 的模型遍历、动画和材质选择，使用 OpenGL 4.0 索引间接绘制，批量提交世界实体阶段的兼容枪械。
 
-[下载 0.3.0 测试版](https://github.com/456322/TaCZ-AR-lite/releases/tag/v0.3.0-beta) · [测试代码与原始数据](https://github.com/456322/TaCZ-AR-lite-benchmarks) · [反馈问题](https://github.com/456322/TaCZ-AR-lite/issues)
+[下载 0.4.2 测试版](https://github.com/456322/TaCZ-AR-lite/releases/tag/v0.4.2-beta) · [旧版下载 · 0.3.0 仅 Forge](https://github.com/456322/TaCZ-AR-lite/releases/tag/v0.3.0-beta) · [测试代码与原始数据](https://github.com/456322/TaCZ-AR-lite-benchmarks) · [反馈问题](https://github.com/456322/TaCZ-AR-lite/issues)
 
 ## 适合谁
 
@@ -12,16 +12,40 @@
 
 ## 安装与判断是否启用
 
-1. 使用 Java 17、Forge 47.x 和 TaCZ 1.2.x。已验证的 TaCZ 版本为 1.2.0-hotfix2。
-2. 将 `TaCZ-AR-lite-forge-1.20.1-0.3.0.jar` 放入客户端实例的 `mods` 目录。只需安装在客户端，无需安装 Accelerated Rendering。
-3. 在游戏中拿起默认 AK-47。首次成功提交时，客户端日志会出现 `TaCZ-AR-lite active: GL 4.0 indexed indirect` 和本次部件数。若显示 `using TaCZ` 或 `inactive`，请看同一行记录的原因。
-4. 需要对照测试时，添加 JVM 参数 `-Dtaczarlite.disabled=true` 后重启。移除该参数即可恢复自动选择。
+选择与实例匹配的一个 JAR 放进客户端的 `mods` 目录。已测试 TaCZ 1.2.0-hotfix2。光影加载器和 TacZ Mesh Loader 都是可选项。
+
+| Minecraft | 环境 | JAR | 光影组合 |
+| --- | --- | --- | --- |
+| 1.20.1 | Java 17、Forge 47.x | `tacz-ar-lite-forge-1.20.1-0.4.2.jar` | Oculus 1.8.0 + Embeddium 0.3.31 |
+| 1.21.1 | Java 21、NeoForge 21.1.x | `tacz-ar-lite-neoforge-1.21.1-0.4.2.jar` | Iris 1.8.12 + Sodium 0.6.13 |
+
+先关闭光影包，拿起默认 AK-47。日志首次出现 `TaCZ-AR-lite active: GL 4.0 indexed indirect` 表示至少完成过一次间接绘制。每个模型和渲染阶段都会重新判断能否接管。添加 JVM 参数 `-Dtaczarlite.disabled=true` 可停用 Lite 对照测试。
 
 FCL 等启动器需要提供可用的桌面 OpenGL 4.0 接口、索引间接绘制和至少 16 KiB 的顶点着色器统一缓冲块。仅修改显示的 GL 版本号无法补充缺失功能。建议保留渲染器默认设置，先确认日志和枪械画面，再比较帧时间。
 
+## 0.4.2 开镜颜色复制
+
+TaCZ 的实验镜片会在合成前保存一份场景颜色。使用已验证的镜片着色器时，Lite 只复制目镜投影附近的区域。先按未裁剪的投影半径向外扩展 3%，再给每侧留 2 像素，最后裁到屏幕内。颜色纹理仍为原尺寸，源和目标使用相同坐标。模板复制、轮廓、倍率、准星和热成像流程保持原样。
+
+启用光影包、资源包修改镜片程序、投影或采样参数超出已验证范围时，沿用 TaCZ 的全屏复制。可用 JVM 参数 `-Dtaczarlite.disableLensCrop=true` 单独关闭此项。无需额外的 OpenGL 扩展。
+
+用 AK-47 配 ACOG 在 1024 × 640 下完全开镜，两个版本每次复制的颜色像素数都减少了约 91.6%。镜片越大，能省下的区域就越小。这个比例只描述复制量，不能换算为整帧 FPS 或显存降幅。详见[测试方法与限制](COMPATIBILITY.md)。
+
+## 光影与 Mesh Loader
+
+- **光影包关闭**时，兼容的枪体和配件可以走 GL 4.0 间接绘制。Forge 也支持 Embeddium 的 SodiumBufferBuilder，通过其公开方法检查原始缓冲区是否为空。
+- **光影包生效**时，沿用 TaCZ 的 Oculus 或 Iris 接口判断当前阶段。普通方块枪模只过滤两个三角形都具有重复位置顶点的面，保留加载器的顶点格式、材质和着色器。阴影阶段、状态查询失败时由原渲染器处理。关闭光影后会重新判断间接绘制条件。光影包、加载器和驱动各有自己的 GL 要求。
+- **TacZ Mesh Loader 0.3.0** 的普通不透明裁切网格可以复用 Lite 的骨骼姿态块、视锥剔除和网格预算。Loader 负责骨骼遍历、隐藏部件和发光设置。透明层、双面特效、模板和裁剪测试、专用 VBO 及光影包下的网格仍按 Loader 的流程提交。网格即时绘制，不参与跨枪延后合批。
+- **排查问题**时可用 `-Dtaczarlite.disableMesh=true` 单独关闭多边形网格加速。用 `-Dtaczarlite.cullStats=true` 查看 `mesh capture`、部件数及顶点数。捕获成功后如果容量不足或着色器不匹配，仍会回放给原渲染器。实测见 [双端测试与兼容性记录](COMPATIBILITY.md)。
+
+## 0.4.1 的两项优化
+
+- Mesh Loader 把单个三角形补成四边形时，烘焙阶段检查两半是否有完全重合的位置。只移除由重复点形成的无效半面，同时去掉未使用的第四个顶点。保留有效三角形的绕序、UV、法线和骨骼。真实四边形可以和紧凑三角形混用。使用 `-Dtaczarlite.disableTriangleCompaction=true` 可单独停用此项。关闭剔除也会停用此项。
+- 在同一个姿态块内，相邻的绘制若共用同一个原版实体裁切 RenderType 对象，就只绑定一次材质和着色器。每次绘制仍更新各自的骨骼起点，步长改变时也会上传新步长。保留原绘制顺序和 TaCZ 自定义材质的独立状态设置。没有改动光照公式、法线量化、雾或光影包路径。
+
 ## 渲染路径
 
-- 只在 TaCZ 的枪械和配件模型根节点内捕获 `BedrockPart.compile` 调用。保留原本的可见性判断、重复骨骼、逐部件光照、贴图、瞄具模板窗口和延后执行的手臂与粒子渲染。
+- 在 TaCZ 的枪械和配件模型根节点内捕获 `BedrockPart.compile` 调用。保留原本的可见性判断、重复骨骼、逐部件光照、贴图、瞄具模板窗口和延后执行的手臂与粒子渲染。
 - 首次使用时，按当前顺序将局部空间顶点、骨骼编号、三角形索引和一条 20 字节的间接命令上传到 GPU。命令最后一个保留字段为零。
 - 几何匹配时，每个部件仅更新 128 字节的姿态、法线、光照和覆盖层坐标。GLSL 150 顶点着色器完成刚性变换，沿用游戏的实体裁切片元着色器。一个合格的第一人称根节点调用一次 `glDrawElementsIndirect`，一把带附件的枪可能有多个根节点和材质。
 - 按已分配的顶点、索引和命令缓冲区字节数控制常驻网格。默认预算 32 MiB，另设 256 个根节点的保护上限。满载时优先释放至少 250 毫秒未使用的网格，仍放不下的模型转交 TaCZ，250 毫秒内不反复尝试烘焙新模型。预算不包含驱动开销、姿态块、CPU 端记录和暂存区，烘焙过程中可能短暂超出。可见部件、顺序、发光模式或方块对象变化会使对应网格重建。重载资源和退出时释放缓冲区。
@@ -47,12 +71,12 @@ FCL 等启动器需要提供可用的桌面 OpenGL 4.0 接口、索引间接绘�
 
 ## 兼容范围
 
-支持原版 `entity_cutout` 和当前 TaCZ 工作区的 `tacz_gun_entity_cutout`，限普通实体四边形和空的原版缓冲区。覆盖第一人称，以及实际进入该模型路径的第三人称主手、掉落物和固定展示。TaCZ 已交给 SBM 静态 VBO 的绘制继续由 SBM 处理。
+支持原版 `entity_cutout`、`entity_cutout_no_cull` 和当前 TaCZ 工作区的 `tacz_gun_entity_cutout`，限普通实体四边形和空的原版缓冲区。覆盖第一人称，以及实际进入该模型路径的第三人称主手、掉落物和固定展示。TaCZ 已交给 SBM 静态 VBO 的绘制继续由 SBM 处理。
 
-以下情况交给 TaCZ 原渲染器：
+以下情况保留原渲染流程。
 
-- 光影包生效、非标准缓冲区、半透明、非白色顶点着色、特殊自定义几何、GUI 或其他未识别的渲染状态。
-- 一个根节点超过 128 个可见非空部件，或按每个立方体最多 24 个顶点估算超过 262,144 个顶点。
+- 无法确认的缓冲区、半透明、非白色顶点着色、特殊自定义几何、GUI 或其他未识别的渲染状态。
+- 一个根节点超过 128 个可见非空部件，或按每个立方体最多 24 个顶点估算超过 262,144 个顶点。Mesh Loader 的网格按每个四边形 4 个顶点和 6 个 32 位索引预估，连同命令最多占 32 MiB。
 - GL 能力不足、程序布局不匹配或首次间接提交失败。运行期异常会暂停加速，重载资源可重新尝试。
 
 ## 构建
@@ -64,6 +88,16 @@ FCL 等启动器需要提供可用的桌面 OpenGL 4.0 接口、索引间接绘�
 ```
 
 也可将单个 TaCZ 正式版 JAR 放入 `libs/`，或通过 `-PtaczClasses=...` 指定本地编译输出。生成物位于 `build/libs/`。运行 `gradlew test` 可执行无需游戏窗口的测试。
+
+如需离线编译，可用 `-PmixinExtrasJar=...` 指向本地 mixinextras-common 0.3.6。运行时使用 TaCZ 所带的 MixinExtras。
+
+NeoForge 在独立子工程中复用公共源码。使用 JDK 21，从仓库根目录执行以下命令。
+
+```powershell
+.\gradlew.bat -p neoforge clean build "-PtaczJar=$PWD/libs/tacz-neoforge-1.21.1-1.2.0-hotfix2.jar"
+```
+
+默认使用 ModDevGradle。若已有 Mojang 命名的本地客户端编译环境，可用 `-PneoClientClasspath=...` 指定每行一个绝对路径的 UTF-8 类路径文件。输出位于 `neoforge/build/libs/`。
 
 ## 许可证和验证
 
