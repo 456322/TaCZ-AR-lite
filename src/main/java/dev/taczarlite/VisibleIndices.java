@@ -116,7 +116,8 @@ final class VisibleIndices {
     }
 
     boolean hasGeometry(int bone) { return ends[bone] > start(bone); }
-    private int start(int bone) { return bone == 0 ? 0 : ends[bone - 1]; }
+    int end(int bone) { return ends[bone]; }
+    int start(int bone) { return bone == 0 ? 0 : ends[bone - 1]; }
     private int indexEnd(int bone) { return indexEnds == null ? ends[bone] / 4 * 6 : indexEnds[bone]; }
 
     int write(ByteBuffer dst) {

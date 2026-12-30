@@ -1,0 +1,13 @@
+Neo ACOG transBase2 jar=tacz-ar-lite-neoforge-1.21.1-0.5.1-coexist-beta.jar sha256=e681955dd18aed17921cd954e5ff5bce9f0362f89ffa1b7ab58f358d347dd292 baseline=True
+NEO_AIM LITE true
+NEO_AIM INIT err=0
+NEO_AIM STAGE 0 pack=false trans=false force=true gunModels=159 gunAr=0 allAr=0 samples=159 lite=159 bulk=0 feedback=0 crop=159 zoom=1.0 gl=0 material=RenderType[entity_cutout alpha=1.0
+NEO_AIM CPU 0 medianUs=190.0 p95Us=283.6
+NEO_AIM ALPHA128 nonzero=12471
+NEO_AIM STAGE 1 pack=false trans=true force=true gunModels=162 gunAr=0 allAr=0 samples=162 lite=0 bulk=0 feedback=0 crop=162 zoom=1.0 gl=0 material=RenderType[entity_translucent alpha=1.0
+NEO_AIM CPU 1 medianUs=485.5 p95Us=635.1
+NEO_AIM ALPHA128 nonzero=12471
+NEO_AIM STAGE 2 pack=true trans=true force=true gunModels=161 gunAr=4347 allAr=7406 samples=0 lite=0 bulk=0 feedback=0 crop=0 zoom=1.0 gl=0 material=RenderType[entity_translucent alpha=1.0
+NEO_AIM STAGE 3 pack=true trans=true force=false gunModels=161 gunAr=0 allAr=3059 samples=0 lite=0 bulk=0 feedback=0 crop=0 zoom=1.0 gl=0 material=RenderType[entity_translucent alpha=1.0
+NEO_AIM STAGE 4 pack=true trans=true force=true gunModels=162 gunAr=4374 allAr=7452 samples=0 lite=0 bulk=0 feedback=0 crop=0 zoom=1.0 gl=0 material=RenderType[entity_translucent alpha=1.0
+NEO_AIM PASS

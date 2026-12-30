@@ -1,0 +1,40 @@
+RP_MODE=3
+SHA256 3e3f94d2d5cdcb8145c4385d521974aa2d8669b2cc212351f70cf06488182e83 iris-neoforge-1.8.12+mc1.21.1.jar
+SHA256 8f3c25fc875166c9f7e10eb347b9cefc7ec08dde02f6e3cc893cec90939349b9 probe.jar
+SHA256 7acd7af2ef75ec883a6872c17494ead65e38025151eb08a1d60e36d34377f403 sodium-neoforge-0.6.13+mc1.21.1.jar
+SHA256 d229e317d828e076cfb6fe43232d6600978794a5def802088001dc9747f697a6 tacz-ar-lite-neoforge-1.21.1-0.5.1-feedback-beta.jar
+SHA256 b7e1ce718ae38d62fa20d50708038265128350c1f9b363c21ca084613c8d6ce1 tacz-neoforge-1.21.1-1.2.0-hotfix2.jar
+[23:02:05] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryUnbound_r5.8.1.zip
+[23:02:25] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite PBR: GL 4.0 feedback, 2012 faces, 27 poses
+NEO_AIM READY gun=tacz:ak47 scope=tacz:scope_acog_ta31 lens=true grabbed=true active=true position=(8.5, 120.0, 8.5) mod=0.5.1-feedback-beta gpu=NVIDIA GeForce RTX 4070 Laptop GPU/PCIe/SSE2 gl=4.6.0 NVIDIA 621.14 preAdsCaptures=0
+NEO_AIM IDS 93 90 format=null
+FEEDBACK 27 2012 checked=1 vertices=8048 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=2 vertices=16096 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=3 vertices=24144 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=4 vertices=32192 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=5 vertices=40240 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=6 vertices=48288 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=7 vertices=56336 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=8 vertices=64384 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=9 vertices=72432 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=10 vertices=80480 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=11 vertices=88528 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=12 vertices=96576 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=13 vertices=104624 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+NEO_AIM FRAME v0_0 aim=1.0 yaw=0.0 pitch=0.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=925 glerr=0 rgba=f94b8778eff558f9ec82f6d0d7e0e67cc57d8715a8f5bf73e651b7d5b1b52b90
+NEO_AIM FRAME v0_1 aim=1.0 yaw=0.0 pitch=0.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=926 glerr=0 rgba=2dd6310f3f9f82f2dcbf9d01fe5eaf7f7182d90002e06af71a8a84f2cac1b22c
+NEO_AIM FRAME v0_2 aim=1.0 yaw=0.0 pitch=0.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=927 glerr=0 rgba=92a66e39cef12f77877c70b2069433187ab08890ee137dd0d432165b66b72ff0
+FEEDBACK 27 2012 checked=14 vertices=112672 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=15 vertices=120720 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=16 vertices=128768 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=17 vertices=136816 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+FEEDBACK 27 2012 checked=18 vertices=144864 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+NEO_AIM FRAME v1_0 aim=1.0 yaw=12.0 pitch=-3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1319 glerr=0 rgba=f41abec494e668309fc6b6cef1d08ebc10ee6e7a7fb7d6a9427dd7367d3c41ab
+NEO_AIM FRAME v1_1 aim=1.0 yaw=12.0 pitch=-3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1320 glerr=0 rgba=25f77bfda433ab0a0f2b2b9cda0d2adacd9768c325996aee1c2fb808b2ff8ef2
+NEO_AIM FRAME v1_2 aim=1.0 yaw=12.0 pitch=-3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1321 glerr=0 rgba=c7f4dab000dad14912017d9d006ba36fc58c62352fdd281d6db6cf48fcd454ac
+NEO_AIM FRAME v2_0 aim=1.0 yaw=-12.0 pitch=3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1735 glerr=0 rgba=4dd81f074c57412d270d0280951e2ec38e3c5fdb83f1c27f1fbf0bc0f02245a9
+NEO_AIM FRAME v2_1 aim=1.0 yaw=-12.0 pitch=3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1736 glerr=0 rgba=80563e544e137cd760724c3b7806660c5edc97d457b347d8cec0cc92cdcbb254
+NEO_AIM FRAME v2_2 aim=1.0 yaw=-12.0 pitch=3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1737 glerr=0 rgba=472f6fac9ac0fab9215521f33ecce33a52f47c7f01c048b0cb9e6845d01fe7b9
+NEO_AIM GPU draws=1940 uploads=1 replays=2
+NEO_AIM FEEDBACK checked=18 vertices=144864 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+NEO_AIM PASS

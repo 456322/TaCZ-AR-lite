@@ -1,0 +1,9 @@
+sha256 344d32dabd25c1bb9322d89b197793568960d3856221d879b9036cc2baa84423 acceleratedrendering-1.0.18-1.21.1-alpha.jar
+sha256 d6af2ac378189d53c6ed6ca6c5f6ee2424099bbf13a2640d77f0ea69ef74ae4c probe.jar
+sha256 e681955dd18aed17921cd954e5ff5bce9f0362f89ffa1b7ab58f358d347dd292 tacz-ar-lite-neoforge-1.21.1-0.5.1-coexist-beta.jar
+sha256 b7e1ce718ae38d62fa20d50708038265128350c1f9b363c21ca084613c8d6ce1 tacz-neoforge-1.21.1-1.2.0-hotfix2.jar
+[23:30:30] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite coexistence: Lite for plain TaCZ models, Accelerated Rendering for shader packs
+[23:30:41] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite active: GL 4.0 indexed indirect, 1184 pose bytes in first draw
+NEO_AIM INIT err=0
+NEO_AIM ROUTE phase=0 shaders=false zoom=1.0 arParts=0 liteDraws=210 liteBulk=0 liteFeedback=0 cropped=210 err=0
+NEO_AIM PASS

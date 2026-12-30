@@ -1,0 +1,7 @@
+sha256=832997b9dd68cd15df7d0ff96d2ca50ba197fe820454c74f515d78f921e492e9
+VS READY draws=464 instances=464 lens=true scope=tacz:scope_acog_ta31 grabbed=true active=true NVIDIA GeForce RTX 4070 Laptop GPU/PCIe/SSE2 4.6.0 NVIDIA 621.14
+VS SAMPLE tick=110 size=1024x640 progress=1.0 draws=1173 instances=1173 lens=true scope=tacz:scope_acog_ta31 copies=443 cropped=443 fullPixels=290324480 copiedPixels=21828440
+VS SAMPLE tick=150 size=1024x640 progress=1.0 draws=1790 instances=1790 lens=true scope=tacz:scope_acog_ta31 copies=1060 cropped=1060 fullPixels=694681600 copiedPixels=55623892
+VS RESULT copies=617 cropped=617 fullPixels=404357120 copiedPixels=33795452 err=0
+VS COMPARED 20 different=0
+VS PASS crop

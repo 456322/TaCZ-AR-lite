@@ -1,0 +1,49 @@
+--- a/DrawCheck.java
++++ b/DrawCheck.java
+@@ -29,10 +29,10 @@
+ abstract class BatchCheck {
+     @Unique private static long probe$start;
+     @Inject(method="endBatch",at=@At("HEAD"))
+-    private static void before(CallbackInfoReturnable<Boolean> ci){Probe.inside=true;probe$start=System.nanoTime();}
++    private static void before(CallbackInfoReturnable<Boolean> ci){probe$start=System.nanoTime();}
+     @Inject(method="endBatch",at=@At("RETURN"))
+     private static void after(CallbackInfoReturnable<Boolean> ci){
+-        Probe.inside=false;Probe.flushes++;
++        Probe.flushes++;
+         Probe.batchNanos+=System.nanoTime()-probe$start;
+     }
+ }
+@@ -43,8 +43,8 @@
+     private void before(int id,CallbackInfoReturnable<?> ci){probe$start=System.nanoTime();}
+     @Inject(method="loadHolder",at=@At("RETURN"))
+     private void after(int id,CallbackInfoReturnable<?> ci){
+-        long elapsed=System.nanoTime()-probe$start; Probe.loads++;Probe.loadNanos+=elapsed;
+-        System.out.println("COLD "+id+" "+elapsed);
++        Probe.loads++;Probe.loadNanos+=System.nanoTime()-probe$start;
++        System.out.println("COLD "+id+" "+Probe.loadNanos);
+     }
+     @Inject(method="getOrLoadHolder",at=@At("HEAD"))
+     private void lookup(int id,CallbackInfoReturnable<?> ci){Probe.binds++;}
+@@ -58,22 +58,3 @@
+     @Inject(method=METHOD,at=@At(value="INVOKE",target="Lcom/tacz/guns/compat/iris/IrisCompat;endBatch(Lnet/minecraft/client/renderer/MultiBufferSource;)Z",ordinal=0))
+     private void after(CallbackInfo ci){Probe.roots++;Probe.nanos+=System.nanoTime()-probe$start;}
+ }
+-
+-@Mixin(value=net.irisshaders.batchedentityrendering.impl.FullyBufferedMultiBufferSource.class,remap=false)
+-abstract class SegmentCheck {
+-    @Unique private int probe$draws;
+-    @Unique private long probe$start;
+-    @Inject(method="endBatch()V",at=@At("HEAD"))
+-    private void before(CallbackInfo ci){
+-        if(!Probe.inside)return;
+-        probe$draws=((net.irisshaders.batchedentityrendering.impl.FullyBufferedMultiBufferSource)(Object)this).getDrawCalls();
+-        probe$start=System.nanoTime();
+-    }
+-    @Inject(method="endBatch()V",at=@At("RETURN"))
+-    private void after(CallbackInfo ci){
+-        if(!Probe.inside)return;
+-        int drawn=((net.irisshaders.batchedentityrendering.impl.FullyBufferedMultiBufferSource)(Object)this).getDrawCalls()-probe$draws;
+-        Probe.ends++; Probe.draws+=drawn;
+-        if(drawn==0){Probe.empty++;Probe.emptyNs+=System.nanoTime()-probe$start;}
+-    }
+-}

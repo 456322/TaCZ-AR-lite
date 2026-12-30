@@ -1,0 +1,9 @@
+sha256 e36032a9e9afd4cf8bc6344fb1f77f413cfa97b77e984bb62cbcc2cb99200a13 acceleratedrendering-1.0.18-1.20.1-alpha.jar
+sha256 bf42a5b28aac35f99b1e2ecbfeaad0af03d4280f065d8dc32719edc1871d3b26 arlite-probe.jar
+sha256 dcb6331a0bd3a520e0330dd3e1183a8009847f0bc3342b1c12e8866b313411bd tacz-ar-lite-forge-1.20.1-0.5.1-coexist-beta.jar
+sha256 02c527ba47e90c455f2c6b49407b59bf9235c41d23797de427975695a198e47a tacz-forge-1.20.1-1.2.0-hotfix2.jar
+[23:29:56] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite coexistence: Lite for plain TaCZ models, Accelerated Rendering for shader packs
+[23:30:10] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite active: GL 4.0 indexed indirect, 1520 pose bytes in first draw
+VS INIT GL=0
+VS ROUTE phase=0 shaders=false zoom=1.0 arParts=0 liteDraws=459 liteBulk=0 liteFeedback=0 cropped=459 err=0
+VS PASS

@@ -1,0 +1,21 @@
+sha256 e36032a9e9afd4cf8bc6344fb1f77f413cfa97b77e984bb62cbcc2cb99200a13 acceleratedrendering-1.0.18-1.20.1-alpha.jar
+sha256 558cd5add582f4e5dec6783d568f1670e309eafc28f47847511cf97f14a0d7b9 arlite-probe.jar
+sha256 eed3d1325f2acc2fd4e69bb495e5ccb91d962126ac5330f0582ebc2a3daf47fb embeddium-0.3.31+mc1.20.1.jar
+sha256 0945df0cba0f62b3901dd80c3268e5311b770ece78c78037a45db12ac0425fef oculus-mc1.20.1-1.8.0.jar
+sha256 dcb6331a0bd3a520e0330dd3e1183a8009847f0bc3342b1c12e8866b313411bd tacz-ar-lite-forge-1.20.1-0.5.1-coexist-beta.jar
+sha256 02c527ba47e90c455f2c6b49407b59bf9235c41d23797de427975695a198e47a tacz-forge-1.20.1-1.2.0-hotfix2.jar
+[23:28:53] [Render thread/INFO] [Oculus/]: Using shaderpack: ComplementaryUnbound_r5.8.1.zip
+[23:29:00] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite coexistence: Lite for plain TaCZ models, Accelerated Rendering for shader packs
+java.lang.Throwable: GL error GL_INVALID_OPERATION error generated. The source and destination internal formats are not compatible.
+	at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL43C.glCopyImageSubData(Native Method)
+	at TRANSFORMER/oculus@1.8.0/net.irisshaders.iris.gl.texture.DepthCopyStrategy$Gl43CopyImage.copy(DepthCopyStrategy.java:114)
+	at TRANSFORMER/oculus@1.8.0/net.irisshaders.iris.targets.RenderTargets.copyPreTranslucentDepth(RenderTargets.java:216)
+VS INIT GL=1282
+VS ROUTE phase=0 shaders=true zoom=1.0 arParts=8505 liteDraws=0 liteBulk=0 liteFeedback=0 cropped=0 err=0
+VS TOGGLE false
+[23:29:22] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite active: GL 4.0 indexed indirect, 2704 pose bytes in first draw
+VS ROUTE phase=1 shaders=false zoom=1.0 arParts=0 liteDraws=510 liteBulk=0 liteFeedback=0 cropped=510 err=0
+VS TOGGLE true
+[23:29:27] [Render thread/INFO] [Oculus/]: Using shaderpack: ComplementaryUnbound_r5.8.1.zip
+VS ROUTE phase=2 shaders=true zoom=1.0 arParts=14580 liteDraws=0 liteBulk=0 liteFeedback=0 cropped=0 err=0
+VS PASS

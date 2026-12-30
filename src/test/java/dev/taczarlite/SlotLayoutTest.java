@@ -217,7 +217,7 @@ public class SlotLayoutTest {
         }
         assertArrayEquals(new float[]{
                 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
-                15, 16, 17, 14, 18, 19, 20, 0, 21, 22, 23, 0,
+                15, 16, 17, 14, 18, 19, 20, 1, 21, 22, 23, 0,
                 0x80ff, 0x8123, 0xba98, 0xfedc
         }, basis, 0);
     }

@@ -37,7 +37,7 @@ public final class LiteRenderer {
     private static final long KEEP_ALIVE_NS = 250_000_000L;
     private static final LinkedHashMap<Object, Mesh> MESHES = new LinkedHashMap<>(8, 0.75f, true);
     private static final ByteBuffer POSES = BufferUtils.createByteBuffer(Batch.BYTES);
-    private static ShaderInstance shader;
+    private static ShaderInstance shader, translucentShader;
     // Rotate storage, not indexed binding points. The shader always reads binding 0.
     private static final int[] ubos = new int[Math.max(1, Math.min(8,
             Integer.getInteger("taczarlite.uboSlots", 4)))];
@@ -47,11 +47,11 @@ public final class LiteRenderer {
     private LiteRenderer() {}
 
     static void register(net.minecraft.server.packs.resources.ResourceProvider resources,
-                         java.util.function.Consumer<ShaderInstance> register) {
+                         java.util.function.BiConsumer<ShaderInstance, java.util.function.Consumer<ShaderInstance>> register) {
         release();
         ShaderPacks.reload();
         if (Platform.disabled()) {
-            LOG.info("TaCZ-AR-lite inactive (disabled or Accelerated Rendering installed)");
+            LOG.info("TaCZ-AR-lite inactive (disabled)");
             return;
         }
         var gl = GL.getCapabilities();
@@ -62,14 +62,21 @@ public final class LiteRenderer {
         }
         try {
             LensCrop.reload(resources);
-            var program = new ShaderInstance(resources, Platform.shaderId(), DefaultVertexFormat.NEW_ENTITY);
-            register.accept(program);
+            var program = new ShaderInstance(resources, Platform.shaderId("gun"), DefaultVertexFormat.NEW_ENTITY);
+            register.accept(program, s -> install(s, false));
         } catch (IOException | RuntimeException | LinkageError failure) {
             LOG.warn("TaCZ-AR-lite shader unavailable, using TaCZ", failure);
+            return;
+        }
+        try {
+            var program = new ShaderInstance(resources, Platform.shaderId("gun_translucent"), DefaultVertexFormat.NEW_ENTITY);
+            register.accept(program, s -> install(s, true));
+        } catch (IOException | RuntimeException | LinkageError failure) {
+            LOG.warn("TaCZ-AR-lite translucent shader unavailable, using TaCZ for transparency", failure);
         }
     }
 
-    static void install(ShaderInstance program) {
+    private static void install(ShaderInstance program, boolean translucent) {
         int id = program.getId();
         if (glGetProgrami(id, GL_LINK_STATUS) == GL_TRUE) {
             int block = glGetUniformBlockIndex(id, "Poses");
@@ -78,12 +85,22 @@ public final class LiteRenderer {
                     && glGetAttribLocation(id, "Position") == 0 && glGetAttribLocation(id, "UV0") == 2
                     && glGetAttribLocation(id, "UV1") == 3 && glGetAttribLocation(id, "Normal") == 5) {
                 glUniformBlockBinding(id, block, 0);
+                if (translucent) {
+                    translucentShader = program;
+                    return;
+                }
                 shader = program;
+                if (ShaderPacks.fullAr())
+                    LOG.info("TaCZ-AR-lite coexistence: Lite for plain TaCZ models, Accelerated Rendering for shader packs");
                 return;
             }
         }
         LOG.warn("TaCZ-AR-lite shader layout unsupported, using TaCZ");
     }
+
+    static boolean translucentReady() { return shader != null && translucentShader != null; }
+
+    static boolean installed() { return shader != null; }
 
     static boolean ready() {
         return shader != null && ShaderPacks.pass() == ShaderPacks.Pass.PLAIN;
@@ -109,7 +126,7 @@ public final class LiteRenderer {
         if (source == entitySource && RenderSystem.isOnRenderThread()) flushPending();
     }
 
-    private static Mesh mesh(Object root, Batch batch) {
+    private static Mesh mesh(Object root, Batch batch, boolean translucent) {
         long now = System.nanoTime();
         Mesh cached = MESHES.get(root);
         if (cached != null && cached.match(batch, slots)) {
@@ -125,10 +142,10 @@ public final class LiteRenderer {
             allocated -= cached.storageBytes();
             MESHES.remove(root).close();
         }
-        SlotLayout layout = SlotLayout.create(root, batch, previous);
+        SlotLayout layout = translucent ? SlotLayout.translucent(batch, previous) : SlotLayout.create(root, batch, previous);
         if (layout == null || layout.capacity() <= 0) return null;
         Mesh baked;
-        try (Mesh.Prepared ready = Mesh.prepare(layout)) {
+        try (Mesh.Prepared ready = Mesh.prepare(layout, translucent)) {
             if (ready == null || !ready.mesh.match(batch, slots)) return null;
             baked = ready.mesh;
             // Check capacity before creating any driver objects. Keep recently used meshes.
@@ -168,7 +185,7 @@ public final class LiteRenderer {
                     && glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING) == framebuffer;
             if (!defer) flushPending();
             if (shader == null) return false;
-            Mesh geometry = mesh(root, batch);
+            Mesh geometry = mesh(root, batch, false);
             if (geometry == null || shader == null) {
                 flushPending();
                 return false;
@@ -207,6 +224,60 @@ public final class LiteRenderer {
             shader = null;
             LOG.warn("TaCZ-AR-lite disabled until resource reload", ex);
             return false;
+        }
+    }
+
+    // Never defer alpha blending across a material, lens mask, attachment or another gun.
+    static boolean drawTranslucent(Object model, Batch batch, RenderType type) {
+        flushPending();
+        ShaderInstance program = translucentShader;
+        if (program == null || !ready()) return false;
+        boolean submitted = false;
+        try {
+            Mesh geometry = mesh(model, batch, true);
+            if (geometry == null) return false;
+            projection.set(RenderSystem.getProjectionMatrix());
+            view.set(RenderSystem.getModelViewMatrix());
+            geometry.collect(batch, slots, plan, projection, view);
+            if (plan.size() == 0) return true;
+            int count = geometry.sort(batch, plan, RenderSystem.getVertexSorting());
+            if (count <= 0) return false;
+
+            Platform.inverseView(inverseView);
+            POSES.clear();
+            int lanes = plan.writeTranslucent(batch, POSES, geometry.layout().size());
+            POSES.limit(lanes * PosePlan.LANE);
+            try (DrawBindings saved = new DrawBindings()) {
+                type.setupRenderState();
+                try {
+                    ShaderInstance expected = GameRenderer.getRendertypeEntityTranslucentShader();
+                    if (expected == null || RenderSystem.getShader() != expected) return false;
+                    bindNextPoseBuffer();
+                    glBufferSubData(GL_UNIFORM_BUFFER, 0, POSES);
+                    uploads++;
+                    poseBytes += POSES.limit();
+                    setUniforms(program);
+                    program.getUniform("SlotBase").set(0);
+                    program.getUniform("PartStride").set(lanes);
+                    try {
+                        program.apply();
+                        materialBinds++;
+                        geometry.drawSorted(count);
+                        submitted = true;
+                        drawCalls++;
+                        instances++;
+                    } finally {
+                        program.clear();
+                    }
+                } finally {
+                    type.clearRenderState();
+                }
+            }
+            return true;
+        } catch (RuntimeException | LinkageError failure) {
+            translucentShader = null;
+            LOG.warn("TaCZ-AR-lite transparency disabled until resource reload", failure);
+            return submitted;
         }
     }
 
@@ -326,7 +397,7 @@ public final class LiteRenderer {
         RenderSystem.setupShaderLights(s);
     }
 
-    private static void bindNextPoseBuffer() {
+    static void bindNextPoseBuffer() {
         int slot = nextUbo;
         int id = ubos[slot];
         if (id == 0) {
@@ -375,7 +446,8 @@ public final class LiteRenderer {
     }
 
     static void release() {
-        shader = null; // GameRenderer owns the registered ShaderInstance.
+        PackFeedback.release();
+        shader = translucentShader = null; // GameRenderer owns the registered shaders.
         tested = false;
         draws.clear();
         entitySource = null;

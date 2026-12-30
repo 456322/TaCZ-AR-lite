@@ -1,0 +1,17 @@
+sha256 344d32dabd25c1bb9322d89b197793568960d3856221d879b9036cc2baa84423 acceleratedrendering-1.0.18-1.21.1-alpha.jar
+sha256 3e3f94d2d5cdcb8145c4385d521974aa2d8669b2cc212351f70cf06488182e83 iris-neoforge-1.8.12+mc1.21.1.jar
+sha256 7763ac84365e5e934a3b4d20eabc1523e8a73cd52c84d704b566b790a5c7e2d5 probe.jar
+sha256 7acd7af2ef75ec883a6872c17494ead65e38025151eb08a1d60e36d34377f403 sodium-neoforge-0.6.13+mc1.21.1.jar
+sha256 e681955dd18aed17921cd954e5ff5bce9f0362f89ffa1b7ab58f358d347dd292 tacz-ar-lite-neoforge-1.21.1-0.5.1-coexist-beta.jar
+sha256 b7e1ce718ae38d62fa20d50708038265128350c1f9b363c21ca084613c8d6ce1 tacz-neoforge-1.21.1-1.2.0-hotfix2.jar
+[23:29:28] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryUnbound_r5.8.1.zip
+[23:29:35] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite coexistence: Lite for plain TaCZ models, Accelerated Rendering for shader packs
+NEO_AIM INIT err=0
+NEO_AIM ROUTE phase=0 shaders=true zoom=1.0 arParts=5520 liteDraws=0 liteBulk=0 liteFeedback=0 cropped=0 err=0
+NEO_AIM TOGGLE false
+[23:30:02] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite active: GL 4.0 indexed indirect, 2864 pose bytes in first draw
+NEO_AIM ROUTE phase=1 shaders=false zoom=1.0 arParts=0 liteDraws=209 liteBulk=0 liteFeedback=0 cropped=209 err=0
+NEO_AIM TOGGLE true
+[23:30:07] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryUnbound_r5.8.1.zip
+NEO_AIM ROUTE phase=2 shaders=true zoom=1.0 arParts=9568 liteDraws=0 liteBulk=0 liteFeedback=0 cropped=0 err=0
+NEO_AIM PASS

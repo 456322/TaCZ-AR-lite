@@ -1,0 +1,28 @@
+--- a/Probe.java
++++ b/Probe.java
+@@ -79,7 +79,6 @@
+     Field[] cropFields;
+     long[] before;
+ 
+-    public static int ends,draws,empty; public static long emptyNs; public static boolean inside;
+     public static int gun, scope, calls, binds, loads, flushes, roots, hand, other, normal, spec, scopeN, scopeS;
+     public static long nanos, batchNanos, pbrNanos, loadNanos;
+     static int count;
+@@ -231,7 +230,7 @@
+     }
+ 
+     void framePre(RenderFrameEvent.Pre e) {
+-        ends=draws=empty=0;emptyNs=0;calls=binds=loads=flushes=roots=hand=other=0;
++        calls=binds=loads=flushes=roots=hand=other=0;
+         nanos=batchNanos=pbrNanos=loadNanos=0;
+         if (done || cropFields == null || view < 0 || ticks < VIEWS[view] + 14 || frames == 3) return;
+         try {
+@@ -261,7 +260,7 @@
+ 
+     void frame(RenderFrameEvent.Post e) {
+         if (!done && ticks>=3 && (loads!=0 || ticks>=55)) {
+-            System.out.println("PBR "+ticks+" "+roots+" "+flushes+" "+calls+" "+binds+" "+loads+" "+nanos+" "+batchNanos+" "+pbrNanos+" "+loadNanos+" "+normal+" "+spec+" "+scopeN+" "+scopeS+" "+hand+" "+other+" "+ends+" "+draws+" "+empty+" "+emptyNs);
++            System.out.println("PBR "+ticks+" "+roots+" "+flushes+" "+calls+" "+binds+" "+loads+" "+nanos+" "+batchNanos+" "+pbrNanos+" "+loadNanos+" "+normal+" "+spec+" "+scopeN+" "+scopeS+" "+hand+" "+other);
+             if(ticks>=140 && roots>0) count++;
+         }
+         if (done || view < 0 || ticks < VIEWS[view] + 14 || frames == 3) return;

@@ -1,0 +1,10 @@
+sha256 3e3f94d2d5cdcb8145c4385d521974aa2d8669b2cc212351f70cf06488182e83 iris-neoforge-1.8.12+mc1.21.1.jar
+sha256 e6ebabe1774880ab91fda2369d86362185dfa3bcad86b88a136f368245e14d9c probe.jar
+sha256 7acd7af2ef75ec883a6872c17494ead65e38025151eb08a1d60e36d34377f403 sodium-neoforge-0.6.13+mc1.21.1.jar
+sha256 e681955dd18aed17921cd954e5ff5bce9f0362f89ffa1b7ab58f358d347dd292 tacz-ar-lite-neoforge-1.21.1-0.5.1-coexist-beta.jar
+sha256 b7e1ce718ae38d62fa20d50708038265128350c1f9b363c21ca084613c8d6ce1 tacz-neoforge-1.21.1-1.2.0-hotfix2.jar
+[23:32:16] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryUnbound_r5.8.1.zip
+[23:32:35] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite PBR: GL 4.0 feedback, 2012 faces, 27 poses
+NEO_AIM GPU draws=1930 uploads=1 replays=2
+NEO_AIM FEEDBACK checked=19 vertices=152912 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+NEO_AIM PASS

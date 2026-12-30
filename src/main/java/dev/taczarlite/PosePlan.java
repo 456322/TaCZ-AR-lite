@@ -36,6 +36,25 @@ final class PosePlan {
     }
 
     int size() { return count; }
+    int input(int i) { return inputs[i]; }
+    int slot(int i) { return slots[i]; }
+
+    // Sorted indices can address slots in any order. Keep a single sparse pose table.
+    int writeTranslucent(Batch batch, ByteBuffer dst, int slotCount) {
+        int address = slotCount;
+        for (int i = 0; i < count; i++) {
+            writeSlot(batch, dst, inputs[i], slots[i] * LANE, address);
+            address += BASIS;
+        }
+        return address;
+    }
+
+    private static void writeSlot(Batch batch, ByteBuffer dst, int input, int offset, int address) {
+        var pose = batch.pose(input);
+        dst.putFloat(offset, pose.m30()).putFloat(offset + 4, pose.m31())
+                .putFloat(offset + 8, pose.m32()).putFloat(offset + 12, address);
+        batch.writeBasis(dst, address * LANE, input);
+    }
     int bases() { return bases; }
     int repeats() { return repeats; }
     int lanes() { return lanes; }
@@ -113,10 +132,7 @@ final class PosePlan {
             for (int i = start; i < end; i++) {
                 int input = inputs[i], address = data + (i - start) * BASIS;
                 int offset = (base + slots[i] - first) * LANE;
-                var pose = batch.pose(input);
-                dst.putFloat(offset, pose.m30()).putFloat(offset + 4, pose.m31())
-                        .putFloat(offset + 8, pose.m32()).putFloat(offset + 12, address);
-                batch.writeBasis(dst, address * LANE, input);
+                writeSlot(batch, dst, input, offset, address);
             }
             base += strides[s];
             start = end;

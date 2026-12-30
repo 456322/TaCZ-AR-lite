@@ -1,0 +1,20 @@
+sha256 0059fb99e5ccaf8eac5e2018830ffc88a3a39867fd88b21bc5d1dc6b3bf19107 arlite-probe.jar
+sha256 eed3d1325f2acc2fd4e69bb495e5ccb91d962126ac5330f0582ebc2a3daf47fb embeddium-0.3.31+mc1.20.1.jar
+sha256 0945df0cba0f62b3901dd80c3268e5311b770ece78c78037a45db12ac0425fef oculus-mc1.20.1-1.8.0.jar
+sha256 dcb6331a0bd3a520e0330dd3e1183a8009847f0bc3342b1c12e8866b313411bd tacz-ar-lite-forge-1.20.1-0.5.1-coexist-beta.jar
+sha256 02c527ba47e90c455f2c6b49407b59bf9235c41d23797de427975695a198e47a tacz-forge-1.20.1-1.2.0-hotfix2.jar
+[23:33:06] [Render thread/INFO] [Oculus/]: Using shaderpack: ComplementaryUnbound_r5.8.1.zip
+VS LITE true
+java.lang.Throwable: GL error GL_INVALID_OPERATION error generated. The source and destination internal formats are not compatible.
+	at TRANSFORMER/oculus@1.8.0/net.irisshaders.iris.gl.texture.DepthCopyStrategy$Gl43CopyImage.copy(DepthCopyStrategy.java:114)
+	at TRANSFORMER/oculus@1.8.0/net.irisshaders.iris.targets.RenderTargets.copyPreTranslucentDepth(RenderTargets.java:216)
+[23:33:27] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite PBR: GL 4.0 feedback, 1959 faces, 26 poses
+VS INIT GL=1282
+VS READY draws=0 instances=0 lens=true scope=tacz:scope_acog_ta31 grabbed=true active=true NVIDIA GeForce RTX 4070 Laptop GPU/PCIe/SSE2 4.6.0 NVIDIA 621.14
+VS SAMPLE tick=110 size=1024x640 progress=1.0 draws=0 instances=0 lens=true scope=tacz:scope_acog_ta31 copies=168 cropped=0 fullPixels=110100480 copiedPixels=110100480
+VS SAMPLE tick=150 size=1024x640 progress=1.0 draws=0 instances=0 lens=true scope=tacz:scope_acog_ta31 copies=390 cropped=0 fullPixels=255590400 copiedPixels=255590400
+VS RESULT copies=222 cropped=0 fullPixels=145489920 copiedPixels=145489920 err=0
+VS BULK 54 pack=true
+VS GPU draws=708 uploads=1 replays=2
+VS FEEDBACK checked=15 vertices=117540 other=0 maxPosition=0.0 maxNormal=1 maxTangent=1 flipped=0
+VS PASS pack

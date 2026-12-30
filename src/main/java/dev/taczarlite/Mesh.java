@@ -36,6 +36,8 @@ final class Mesh implements AutoCloseable {
     private static ByteBuffer staging;
     private final VisibleIndices indices;
     private final SlotLayout layout;
+    private static final QuadSort SORT = new QuadSort();
+    private final float[] centers;
     private final Matrix4f clipFromLocal = new Matrix4f();
     private final Matrix4f clipFromView = new Matrix4f();
     long lastUse;
@@ -46,14 +48,17 @@ final class Mesh implements AutoCloseable {
     private int indirectBuffer;
     private int lastInstanceCount = -1, lastFirstIndex, lastIndexCount;
 
-    private Mesh(SlotLayout layout, PartGeometry[] parts, VisibleIndices indices) {
+    private Mesh(SlotLayout layout, PartGeometry[] parts, VisibleIndices indices, float[] centers) {
+        this.centers = centers;
         this.layout = layout;
         this.parts = parts;
         this.indices = indices;
     }
 
     /** Build once on first use. Do not also replay the same model while waiting for a second copy. */
-    static Prepared prepare(SlotLayout layout) {
+    static Prepared prepare(SlotLayout layout) { return prepare(layout, false); }
+
+    static Prepared prepare(SlotLayout layout, boolean translucent) {
         int n = layout.size();
         PartGeometry[] parts = new PartGeometry[n];
         int[] ends = new int[n];
@@ -86,7 +91,7 @@ final class Mesh implements AutoCloseable {
                         PartBounds.from(vertices, first, ends[i] - first));
             }
             vertices.flip();
-            Mesh mesh = new Mesh(layout, parts, writer.indices(ends));
+            Mesh mesh = new Mesh(layout, parts, writer.indices(ends), translucent ? QuadSort.centers(vertices) : null);
             if (STATS) GunPipeline.LOG.info("TaCZ-AR-lite bake: {} -> {} vertices, {} -> {} indices, {}-bit",
                     writer.emitted, ends[n - 1], writer.emitted / 4 * 6,
                     mesh.indices.capacityBytes() / mesh.indices.bytesPerIndex(), mesh.indices.bytesPerIndex() * 8);
@@ -207,10 +212,19 @@ final class Mesh implements AutoCloseable {
 
     /** Validate only referenced slots. A hidden part is checked again the first time it reappears. */
     boolean match(Batch batch, int[] slots) {
+        long low = 0, high = 0;
         for (int i = 0; i < batch.size(); i++) {
             Object part = batch.part(i);
             int slot = layout.slot(part, batch.unshaded(i));
             if (slot < 0) return false;
+            if (centers != null) {
+                while (((slot < 64 ? low : high) & (1L << slot)) != 0) {
+                    slot = layout.nextSlot(slot);
+                    if (slot == 0) return false;
+                }
+                if (slot < 64) low |= 1L << slot;
+                else high |= 1L << slot;
+            }
             PartGeometry saved = parts[slot];
             if (part instanceof PolyGeometry poly) {
                 if (saved.emitted != poly.getVertexCount()) return false;
@@ -241,6 +255,25 @@ final class Mesh implements AutoCloseable {
         }
     }
 
+    // Translucent meshes are keyed by model, cutouts by root. Their VAOs and EBOs never alias.
+    int sort(Batch batch, PosePlan plan, com.mojang.blaze3d.vertex.VertexSorting sorting) {
+        ensureStaging();
+        return SORT.write(centers, indices, plan, batch, sorting, staging);
+    }
+
+    void drawSorted(int count) {
+        GL40.glBindVertexArray(vertexArray);
+        GL40.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, indirectBuffer);
+        GL40.glBufferSubData(GL40.GL_ELEMENT_ARRAY_BUFFER, 0, staging);
+        submit(1, 0, count);
+    }
+
+    private void ensureStaging() {
+        int bytes = indices.capacityBytes();
+        if (staging == null || staging.capacity() < bytes)
+            staging = BufferUtils.createByteBuffer(Integer.highestOneBit(bytes - 1) << 1);
+    }
+
     void draw() {
         draw(1);
     }
@@ -259,16 +292,17 @@ final class Mesh implements AutoCloseable {
         if (firstIndex < 0) {
             firstIndex = 0;
             int bytes = indices.capacityBytes();
-            if (staging == null || staging.capacity() < bytes) {
-                staging = BufferUtils.createByteBuffer(Integer.highestOneBit(bytes - 1) << 1);
-            }
+            ensureStaging();
             indices.write(staging);
             GL40.glBufferSubData(GL40.GL_ELEMENT_ARRAY_BUFFER, 0, staging);
             indices.markUploaded();
             if (STATS) GunPipeline.LOG.info("TaCZ-AR-lite visible indices: {} / {}", indices.indexCount(),
                     bytes / indices.bytesPerIndex());
         }
-        int count = indices.indexCount();
+        submit(instances, firstIndex, indices.indexCount());
+    }
+
+    private void submit(int instances, int firstIndex, int count) {
         if (firstIndex != lastFirstIndex || count != lastIndexCount || instances != lastInstanceCount) {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 IntBuffer command = stack.mallocInt(COMMAND_INTS);
@@ -314,7 +348,7 @@ final class Mesh implements AutoCloseable {
                     int light = (int) poses.getFloat(address + 104) | (int) poses.getFloat(address + 108) << 16;
                     VertexConsumer consumer = parts[i].unshaded
                             ? com.tacz.guns.client.model.bedrock.UnshadedVertexConsumer.wrap(output) : output;
-                    Batch.replayPart(parts[i].part, pose, consumer, light, overlay);
+                    Batch.replayPart(parts[i].part, pose, consumer, light, overlay, 1);
                 }
             }
         }
@@ -323,7 +357,7 @@ final class Mesh implements AutoCloseable {
     long storageBytes() {
         if (indices.vertexCount() == 0) return 0;
         return (long) indices.vertexCount() * STRIDE + indices.capacityBytes()
-                + COMMAND_INTS * (long) Integer.BYTES;
+                + COMMAND_INTS * (long) Integer.BYTES + (centers == null ? 0 : (long) centers.length * Float.BYTES);
     }
 
     @Override

@@ -1,0 +1,12 @@
+jar=tacz-ar-lite-forge-1.20.1-0.5.1-coexist-beta.jar sha256=dcb6331a0bd3a520e0330dd3e1183a8009847f0bc3342b1c12e8866b313411bd
+VS INIT GL=0
+VS ALPHA128 nonzero=12471
+VS ROUTE phase=0 shaders=false zoom=1.0 arParts=0 liteDraws=0 liteBulk=0 liteFeedback=0 cropped=272 err=0
+VS TOGGLE true
+[00:42:46] [Render thread/INFO] [Oculus/]: Using shaderpack: ComplementaryUnbound_r5.8.1.zip
+VS ALPHA128 nonzero=12471
+VS ROUTE phase=1 shaders=true zoom=1.0 arParts=10890 liteDraws=0 liteBulk=0 liteFeedback=0 cropped=0 err=0
+VS TOGGLE false
+VS ALPHA128 nonzero=12471
+VS ROUTE phase=2 shaders=false zoom=1.0 arParts=0 liteDraws=0 liteBulk=0 liteFeedback=0 cropped=375 err=0
+VS PASS

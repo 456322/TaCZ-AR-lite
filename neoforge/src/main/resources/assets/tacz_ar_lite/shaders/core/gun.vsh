@@ -42,7 +42,7 @@ void main() {
     gl_Position = ProjMat * ModelViewMat * p;
     normal = ProjMat * ModelViewMat * vec4(n, 0.0);
     vertexDistance = fog_distance(p.xyz, FogShape);
-    vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, n, vec4(1.0));
+    vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, n, vec4(1.0, 1.0, 1.0, lanes[i+4].w));
     texCoord0 = UV0;
     overlayColor = texelFetch(Sampler1, coords.xy, 0);
     lightMapColor = texelFetch(Sampler2, coords.zw / 16, 0);

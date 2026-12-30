@@ -14,10 +14,13 @@ public final class NeoForgeClient {
 
     public NeoForgeClient(IEventBus modBus) {
         modBus.addListener((RegisterShadersEvent event) -> LiteRenderer.register(
-                event.getResourceProvider(), shader -> event.registerShader(shader, LiteRenderer::install)));
+                event.getResourceProvider(), event::registerShader));
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
             if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) LiteRenderer.endEntities();
         });
-        NeoForge.EVENT_BUS.addListener((GameShuttingDownEvent event) -> LiteRenderer.release());
+        NeoForge.EVENT_BUS.addListener((GameShuttingDownEvent event) -> {
+            ScopeCostProfiler.close();
+            LiteRenderer.release();
+        });
     }
 }

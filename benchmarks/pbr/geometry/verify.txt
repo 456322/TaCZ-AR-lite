@@ -1,0 +1,17 @@
+sha256 6ffbe2f0d55d1b4701f7c607e9a467f3fefbf486323e35c33c5b3ce47671f552
+#Wed Dec 30 22:11:43 HKT 2026
+RP_MODE=3
+[22:11:43] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryUnbound_r5.8.1.zip
+NEO_AIM READY gun=tacz:ak47 scope=tacz:scope_acog_ta31 lens=true grabbed=true active=true position=(8.5, 120.0, 8.5) mod=0.5.1-pbr-beta gpu=NVIDIA GeForce RTX 4070 Laptop GPU/PCIe/SSE2 gl=4.6.0 NVIDIA 621.14 preAdsCaptures=0
+NEO_AIM IDS 91 88 format=null
+NEO_AIM FRAME v0_0 aim=1.0 yaw=0.0 pitch=0.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=909 glerr=0 rgba=32efea905bb452b4086d8e186e6a876a7a05df0065097cd99b38cb95752435af
+NEO_AIM FRAME v0_1 aim=1.0 yaw=0.0 pitch=0.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=910 glerr=0 rgba=d8a56b1d23baf56ff79e2497dfcdb41de227228a118b79e0075a134e2fd8fac7
+NEO_AIM FRAME v0_2 aim=1.0 yaw=0.0 pitch=0.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=911 glerr=0 rgba=02bfb32165bba91a211a81241e4cb4c42306ab8b88f5ee3e404255e2383c4ed0
+NEO_AIM FRAME v1_0 aim=1.0 yaw=12.0 pitch=-3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1309 glerr=0 rgba=4502b831c86a9676aa78c448a21cb79c54341a1dee6cdb4382523591e7cb5321
+NEO_AIM FRAME v1_1 aim=1.0 yaw=12.0 pitch=-3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1310 glerr=0 rgba=e57a01da3c246ae93c5c2562bda72e1440b4565480063c3f6df7d5f4f72246ed
+NEO_AIM FRAME v1_2 aim=1.0 yaw=12.0 pitch=-3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1311 glerr=0 rgba=b97af8fa44069722287b45b7279ce37c807ee782b54ea0c218702130a30109cc
+NEO_AIM FRAME v2_0 aim=1.0 yaw=-12.0 pitch=3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1719 glerr=0 rgba=20901327b4a408db1cb0e41881b9a02062de64386e919e3e1fe92658e1b64225
+NEO_AIM FRAME v2_1 aim=1.0 yaw=-12.0 pitch=3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1720 glerr=0 rgba=fb019101fbcafeb8a5d3fc227ef73da0cc2144f2f438549c009a5157d88c847b
+NEO_AIM FRAME v2_2 aim=1.0 yaw=-12.0 pitch=3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=1721 glerr=0 rgba=90a5ec51ebfa3f18c3ef5a3f2e58d0fa9bc2e9e94be745068b78bbf45d9b7a31
+NEO_AIM CHECK frames=1226 compared=416 vertices=139488 changed=0 tangent=0 maxDelta=0 mixed=312 wrapped=156 bulk=52393
+NEO_AIM PASS

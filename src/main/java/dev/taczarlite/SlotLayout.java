@@ -9,12 +9,23 @@ final class SlotLayout {
     private final ArrayList<Object> parts = new ArrayList<>();
     private final IdentityHashMap<Object, Integer> regular = new IdentityHashMap<>();
     private final IdentityHashMap<Object, Integer> glowing = new IdentityHashMap<>();
+    private int[] duplicates;
     private long capacity;
     private int visited;
 
     int size() { return parts.size(); }
     Object part(int i) { return parts.get(i); }
-    boolean unshaded(int i) { return slot(part(i), true) == i; }
+    boolean unshaded(int i) {
+        int first = slot(part(i), true);
+        return first == i || duplicates != null && first >= 0 && follows(first, i);
+    }
+
+    private boolean follows(int first, int i) {
+        for (int j = duplicates[first]; j > 0; j = duplicates[j]) if (j == i) return true;
+        return false;
+    }
+
+    int nextSlot(int slot) { return duplicates == null ? 0 : duplicates[slot]; }
     int capacity() { return (int) capacity; }
 
     int slot(Object part, boolean unshaded) {
@@ -24,11 +35,19 @@ final class SlotLayout {
 
     private boolean include(Object part, boolean unshaded) {
         if (slot(part, unshaded) >= 0) return true;
+        return append(part, unshaded, -1);
+    }
+
+    private boolean append(Object part, boolean unshaded, int after) {
         if (size() == Batch.MAX_PARTS) return false;
         long n = Mesh.vertexCapacity(part);
         if (n < 0 || n > Mesh.vertexLimit(part) - capacity) return false;
         capacity += n;
-        (unshaded ? glowing : regular).put(part, size());
+        if (after < 0) (unshaded ? glowing : regular).put(part, size());
+        else {
+            if (duplicates == null) duplicates = new int[Batch.MAX_PARTS];
+            duplicates[after] = size();
+        }
         parts.add(part);
         return true;
     }
@@ -61,6 +80,38 @@ final class SlotLayout {
         if (layout.complete(batch)) return layout;
         layout = new SlotLayout();
         return layout.complete(batch) ? layout : null;
+    }
+
+    // A single sorted EBO cannot switch pose tables between faces of a repeated bone.
+    // Allocate a separate slot only for occurrences actually seen in a translucent draw.
+    static SlotLayout translucent(Batch batch, SlotLayout previous) {
+        SlotLayout layout = create(null, batch, previous);
+        if (layout == null) return null;
+        if (layout.expand(batch, previous)) return layout;
+        layout = create(null, batch, null);
+        return layout != null && layout.expand(batch, null) ? layout : null;
+    }
+
+    private boolean expand(Batch batch, SlotLayout previous) {
+        int unique = size();
+        for (int i = 0; i < unique; i++) {
+            Object part = part(i);
+            boolean glow = unshaded(i);
+            int needed = 0;
+            for (int j = 0; j < batch.size(); j++)
+                if (batch.part(j) == part && batch.unshaded(j) == glow) needed++;
+            if (previous != null) {
+                int old = previous.slot(part, glow), copies = 0;
+                if (old >= 0) do { copies++; } while ((old = previous.nextSlot(old)) != 0);
+                needed = Math.max(needed, copies);
+            }
+            int last = i;
+            while (--needed > 0) {
+                if (!append(part, glow, last)) return false;
+                last = size() - 1;
+            }
+        }
+        return true;
     }
 
     private boolean complete(Batch batch) {

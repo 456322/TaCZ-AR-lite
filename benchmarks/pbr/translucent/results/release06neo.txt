@@ -1,0 +1,18 @@
+Neo ACOG release06neo jar=tacz-ar-lite-neoforge-1.21.1-0.6.jar sha256=0ee03145fb18bff8840d7cdb7eea616426acc2dbc02fa5ac38ba9ec99e1178bc baseline=False
+NEO_AIM GL40=true GL41=false
+NEO_AIM LITE true
+NEO_AIM INIT err=0
+NEO_AIM STAGE 0 pack=false trans=false force=false gunModels=158 gunAr=0 allAr=0 samples=158 lite=158 bulk=0 feedback=0 crop=158 zoom=1.0 gl=0 material=RenderType[entity_cutout inputAlpha=1.0
+NEO_AIM OVERRIDE previewAlpha=1.0 applied=0 tint=false
+NEO_AIM CPU 0 medianUs=280.3 p95Us=412.6
+NEO_AIM ALPHA128 nonzero=12471
+NEO_AIM STAGE 1 pack=false trans=true force=false gunModels=160 gunAr=0 allAr=0 samples=160 lite=160 bulk=0 feedback=0 crop=160 zoom=1.0 gl=0 material=RenderType[entity_translucent inputAlpha=1.0
+NEO_AIM OVERRIDE previewAlpha=1.0 applied=0 tint=false
+NEO_AIM CPU 1 medianUs=358.3 p95Us=534.6
+NEO_AIM STAGE 2 pack=false trans=true force=false gunModels=162 gunAr=0 allAr=0 samples=162 lite=162 bulk=0 feedback=0 crop=162 zoom=1.0 gl=0 material=RenderType[entity_translucent inputAlpha=1.0
+NEO_AIM OVERRIDE previewAlpha=0.5 applied=162 tint=false
+NEO_AIM STAGE 3 pack=false trans=true force=false gunModels=160 gunAr=0 allAr=0 samples=160 lite=0 bulk=0 feedback=0 crop=160 zoom=1.0 gl=0 material=RenderType[entity_translucent inputAlpha=1.0
+NEO_AIM OVERRIDE previewAlpha=0.5 applied=160 tint=true
+NEO_AIM STAGE 4 pack=false trans=true force=false gunModels=160 gunAr=0 allAr=0 samples=160 lite=160 bulk=0 feedback=0 crop=160 zoom=1.0 gl=0 material=RenderType[entity_translucent inputAlpha=1.0
+NEO_AIM OVERRIDE previewAlpha=1.0 applied=0 tint=false
+NEO_AIM PASS

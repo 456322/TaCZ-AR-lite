@@ -1,0 +1,27 @@
+--- a/Probe.java
++++ b/Probe.java
+@@ -79,7 +79,7 @@
+     Field[] cropFields;
+     long[] before;
+ 
+-    public static int ends,draws,empty; public static long emptyNs; public static boolean inside;
++    public static boolean trace; public static int phase; public static int ends,draws,empty; public static long emptyNs; public static boolean inside;
+     public static int gun, scope, calls, binds, loads, flushes, roots, hand, other, normal, spec, scopeN, scopeS;
+     public static long nanos, batchNanos, pbrNanos, loadNanos;
+     static int count;
+@@ -231,6 +231,15 @@
+     }
+ 
+     void framePre(RenderFrameEvent.Pre e) {
++        trace=(ticks==100 || ticks==150) && phase!=ticks;
++        if(trace) {
++            phase=ticks;
++            var manager=net.irisshaders.iris.pbr.texture.PBRTextureManager.INSTANCE;
++            for(int id:new int[]{gun,scope,-1}) {
++                var holder=manager.getHolder(id);
++                log("HOLDER "+phase+" "+id+" "+holder.normalTexture().getId()+" "+holder.specularTexture().getId());
++            }
++        }
+         ends=draws=empty=0;emptyNs=0;calls=binds=loads=flushes=roots=hand=other=0;
+         nanos=batchNanos=pbrNanos=loadNanos=0;
+         if (done || cropFields == null || view < 0 || ticks < VIEWS[view] + 14 || frames == 3) return;

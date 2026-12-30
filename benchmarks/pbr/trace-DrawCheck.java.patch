@@ -1,0 +1,34 @@
+--- a/DrawCheck.java
++++ b/DrawCheck.java
+@@ -10,15 +10,20 @@
+ 
+ @Mixin(value=IrisRenderingPipeline.class,remap=false)
+ abstract class DrawCheck {
++    @Unique private int probe$lookups;
+     @Unique private long probe$start;
+     @Inject(method="onSetShaderTexture", at=@At("HEAD"))
+-    private void before(int id,CallbackInfo ci){probe$start=System.nanoTime();}
++    private void before(int id,CallbackInfo ci){probe$lookups=Probe.binds;probe$start=System.nanoTime();}
+     @Inject(method="onSetShaderTexture", at=@At("RETURN"))
+     private void after(int id,CallbackInfo ci){
+         Probe.calls++;
+         if(id==Probe.gun || id==Probe.scope){
+             var pipeline=(IrisRenderingPipeline)(Object)this;
+             int n=pipeline.getCurrentNormalTexture(),s=pipeline.getCurrentSpecularTexture();
++            if(Probe.trace){
++                var caller=StackWalker.getInstance().walk(st -> st.map(StackWalker.StackFrame::getClassName).filter(c -> c.startsWith("com.tacz.")).limit(2).toList());
++                System.out.println("PAIR "+Probe.phase+" "+id+" "+n+" "+s+" lookups="+(Probe.binds-probe$lookups)+" "+caller);
++            }
+             if(id==Probe.gun){Probe.normal=n;Probe.spec=s;Probe.hand++;}
+             else {Probe.scopeN=n;Probe.scopeS=s;Probe.other++;}
+         }
+@@ -56,7 +61,8 @@
+     @Inject(method=METHOD,at=@At("HEAD"))
+     private void before(CallbackInfo ci){probe$start=System.nanoTime();}
+     @Inject(method=METHOD,at=@At(value="INVOKE",target="Lcom/tacz/guns/compat/iris/IrisCompat;endBatch(Lnet/minecraft/client/renderer/MultiBufferSource;)Z",ordinal=0))
+-    private void after(CallbackInfo ci){Probe.roots++;Probe.nanos+=System.nanoTime()-probe$start;}
++    private void after(CallbackInfo ci){long duration=System.nanoTime()-probe$start;Probe.roots++;Probe.nanos+=duration;
++        if(Probe.phase>0 && !Probe.trace)System.out.println("MODEL "+Probe.phase+" "+getClass().getSimpleName()+" "+duration);}
+ }
+ 
+ @Mixin(value=net.irisshaders.batchedentityrendering.impl.FullyBufferedMultiBufferSource.class,remap=false)

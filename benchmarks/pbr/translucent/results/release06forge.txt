@@ -1,0 +1,13 @@
+jar=tacz-ar-lite-forge-1.20.1-0.6.jar sha256=b5c091b8f8ccae1ce97b86a823c97d0053aa20d83c83d34d49b1b3007fb4be71
+Compiled and remapped test harness
+VS INIT GL=0
+VS ALPHA128 nonzero=12471
+VS ROUTE phase=0 shaders=false zoom=1.0 arParts=0 liteDraws=175 liteBulk=0 liteFeedback=0 cropped=175 err=0
+VS TOGGLE true
+[00:56:27] [Render thread/INFO] [Oculus/]: Using shaderpack: ComplementaryUnbound_r5.8.1.zip
+VS ALPHA128 nonzero=12471
+VS ROUTE phase=1 shaders=true zoom=1.0 arParts=9450 liteDraws=0 liteBulk=0 liteFeedback=0 cropped=0 err=0
+VS TOGGLE false
+VS ALPHA128 nonzero=12471
+VS ROUTE phase=2 shaders=false zoom=1.0 arParts=0 liteDraws=529 liteBulk=0 liteFeedback=0 cropped=529 err=0
+VS PASS

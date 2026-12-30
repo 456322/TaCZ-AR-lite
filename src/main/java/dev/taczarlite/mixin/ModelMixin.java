@@ -23,7 +23,7 @@ abstract class ModelMixin {
     @Shadow protected List<IFunctionalRenderer> delegateRenderers;
     @Shadow protected IFunctionalRenderer particleWindowRenderer;
 
-    // Scope the capture to one root. TaCZ still owns the stencil window, flushes,
+    // A translucent draw spans the whole root loop. TaCZ still owns the stencil window, flushes,
     // particle callbacks, hand rendering and all visibility/animation decisions.
     @Redirect(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/item/ItemDisplayContext;Lnet/minecraft/client/renderer/RenderType;IIFFFFLnet/minecraft/client/renderer/MultiBufferSource;)V",
             at = @At(value = "INVOKE", target = "Lcom/tacz/guns/client/model/bedrock/BedrockPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFFLnet/minecraft/client/renderer/MultiBufferSource;)V"),
@@ -33,7 +33,8 @@ abstract class ModelMixin {
                            PoseStack parent, ItemDisplayContext view, RenderType type, int l, int ov,
                            float red, float green, float blue, float alpha, MultiBufferSource buffers) {
         if (((Object) this instanceof BedrockGunModel || (Object) this instanceof BedrockAttachmentModel)
-                && GunPipeline.begin(context, type, out, source, a)) {
+                && GunPipeline.begin((BedrockModel) (Object) this, root, context, type, out, source, a,
+                        context.firstPerson() && (Object) this instanceof BedrockGunModel)) {
             boolean complete = false;
             try {
                 root.render(poses, context, out, light, overlay, r, g, b, a, source);

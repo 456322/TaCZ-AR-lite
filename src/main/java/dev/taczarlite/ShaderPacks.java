@@ -4,12 +4,24 @@ package dev.taczarlite;
 final class ShaderPacks {
     enum Pass { PLAIN, PACK, SHADOW, UNKNOWN }
 
-    private static boolean present, failed;
+    private static boolean present, failed, fullAr;
     private ShaderPacks() {}
 
     static void reload() {
         failed = false;
         present = Platform.shaderLoaderPresent();
+        fullAr = Platform.arPresent();
+    }
+
+    static boolean fullAr() { return fullAr; }
+
+    static boolean allowLitePack(Pass pass, boolean arInstalled) {
+        return pass == Pass.PACK && !arInstalled;
+    }
+
+    static boolean allowAr(boolean liteReady, Pass pass) {
+        // Fail open to TaCZ's original AR bridge on reload, unknown passes and shader failure.
+        return !liteReady || pass != Pass.PLAIN;
     }
 
     static Pass pass() {

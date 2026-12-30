@@ -7,3 +7,5 @@ neoforge/src/main/resources/** -text
 *.mixins.json whitespace=cr-at-eol
 LICENSE* -text
 NOTICE -text
+# Unified diffs use one space for empty context lines.
+benchmarks/pbr/*.patch whitespace=-blank-at-eol

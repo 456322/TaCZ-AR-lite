@@ -1,0 +1,11 @@
+--- a/run.py
++++ b/run.py
+@@ -35,7 +35,7 @@
+         mixins = 'neo-aim-check.mixins.json'
+         output.writestr(toml, template.read(toml) + f'\n[[mixins]]\nconfig="{mixins}"\n'.encode())
+         output.writestr(mixins, json.dumps({'required': True, 'minVersion': '0.8.5', 'package': 'bcnprobe.mix',
+-                                           'compatibilityLevel': 'JAVA_21', 'client': ['DrawCheck','BatchCheck','PbrCheck','ModelCheck','SegmentCheck'],
++                                           'compatibilityLevel': 'JAVA_21', 'client': ['DrawCheck','BatchCheck','PbrCheck','ModelCheck'],
+                                            'injectors': {'defaultRequire': 1}}))
+         for path in classes.rglob('*.class'):
+             output.write(path, path.relative_to(classes).as_posix())

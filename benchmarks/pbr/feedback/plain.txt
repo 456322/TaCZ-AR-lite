@@ -1,0 +1,16 @@
+SHA256 d229e317d828e076cfb6fe43232d6600978794a5def802088001dc9747f697a6
+Picked up JAVA_TOOL_OPTIONS: -Dorg.lwjgl.opengl.maxVersion=4.0
+[23:11:59] [Render thread/INFO] [de.ta.GunPipeline/]: TaCZ-AR-lite active: GL 4.0 indexed indirect, 1184 pose bytes in first draw
+NEO_AIM READY gun=tacz:ak47 scope=tacz:scope_acog_ta31 lens=true grabbed=true active=true position=(8.5, 120.0, 8.5) lite=0.5.1-feedback-beta gpu=NVIDIA GeForce RTX 4070 Laptop GPU/PCIe/SSE2 gl=4.6.0 NVIDIA 621.14 preAdsCaptures=0
+NEO_AIM FRAME v0_0 aim=1.0 yaw=0.0 pitch=0.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=2239 glerr=0 rgba=004bc5edcb1d60084ffd494a8977dd5db4e03848452484b71a2ce80bc913be28 counters=[1, 1, 655360, 54756]
+NEO_AIM FRAME v0_1 aim=1.0 yaw=0.0 pitch=0.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=2240 glerr=0 rgba=9805459a5620b693c0f4ff860bc4a47745ad654a4f2cb4ffd85d6980c5aa969c counters=[1, 1, 655360, 54990]
+NEO_AIM FRAME v0_2 aim=1.0 yaw=0.0 pitch=0.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=2241 glerr=0 rgba=3eb1390bfd809ac0deaf37dddc9e542c9e994a459366bdc4b3cd5624c6dbfef9 counters=[1, 1, 655360, 54756]
+NEO_AIM FRAME v1_0 aim=1.0 yaw=12.0 pitch=-3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=3084 glerr=0 rgba=bbbb5683340e8724b298693f56a0201a360182a9738497ffd1ce3bd55ecc2944 counters=[1, 1, 655360, 54756]
+NEO_AIM FRAME v1_1 aim=1.0 yaw=12.0 pitch=-3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=3085 glerr=0 rgba=de0122d1fc0bbbb49b66dc8dab4cfc4a124f49be42c305f23b488784dfac4656 counters=[1, 1, 655360, 54756]
+NEO_AIM FRAME v1_2 aim=1.0 yaw=12.0 pitch=-3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=3086 glerr=0 rgba=9f8fa704cf2f6fdfd0dd6ee9d67b12e61555b97112e428dc247088ffced577bd counters=[1, 1, 655360, 54756]
+NEO_AIM FRAME v2_0 aim=1.0 yaw=-12.0 pitch=3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=3937 glerr=0 rgba=bb7facef8045a6aac94563014af8ac0d74cf513a1b0ded0a7123f6d08a68a8ff counters=[1, 1, 655360, 54756]
+NEO_AIM FRAME v2_1 aim=1.0 yaw=-12.0 pitch=3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=3938 glerr=0 rgba=b695735d70e6bad81f60775e7ae4d1ade1c205db6a5d5673f6795291147c1ad8 counters=[1, 1, 655360, 54756]
+NEO_AIM FRAME v2_2 aim=1.0 yaw=-12.0 pitch=3.0 screen=1024x640 copyTarget=1024x640 captures=1 hud=3939 glerr=0 rgba=193f3ae296a7cc0b4b1d97cf59753c7e3dba737ac9d6ee6b043f42162e61fa9b counters=[1, 1, 655360, 54756]
+NEO_AIM TOTAL [3833, 3833, 2511994880, 208727894]
+NEO_AIM REPLAYS 9 identical RGBA
+NEO_AIM PASS

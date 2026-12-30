@@ -67,6 +67,25 @@ public class LensRegionTest {
         checkSamplerCoverage(1279, 719, .23f, .80f, .002f, .007f);
     }
 
+    @Test
+    public void fuzzesStockSamplingBoundsAtExtremeViewportSizes() {
+        java.util.Random random = new java.util.Random(0x5A17C0DE);
+        int[] widths = {127, 128, 319, 1000, 1024, 1601, 1920};
+        int[] heights = {71, 600, 720, 1001, 1080};
+        for (int n = 0; n < 250; n++) {
+            int width = widths[random.nextInt(widths.length)];
+            int height = heights[random.nextInt(heights.length)];
+            float centerU = -.25f + random.nextFloat() * 1.5f;
+            float centerV = -.25f + random.nextFloat() * 1.5f;
+            float radiusU = .001f + random.nextFloat() * 1.19f;
+            float radiusV = .001f + random.nextFloat() * 1.19f;
+            LensRegion region = LensRegion.compute(width, height, centerU, centerV, radiusU, radiusV);
+            if (region == null) continue;
+            checkAxis(width, centerU, radiusU, region.x(), region.width());
+            checkAxis(height, centerV, radiusV, region.y(), region.height());
+        }
+    }
+
     private static void checkSamplerCoverage(int width, int height, float centerU, float centerV,
                                              float radiusU, float radiusV) {
         LensRegion region = LensRegion.compute(width, height, centerU, centerV, radiusU, radiusV);

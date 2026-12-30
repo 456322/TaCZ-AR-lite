@@ -1,3 +1,12 @@
+# 0.6 测试版 · 构建与验证
+
+0.6 对应 0.5.1-translucent-beta。两个平台各通过 74 项单元测试。逐项对比 JAR，只有清单中的版本号改变。保留各阶段内部构建的原名与测试结果。
+
+- [NeoForge 1.21.1 发布包](benchmarks/pbr/translucent/results/release06neo.txt)在 LWJGL 限制到 GL 4.0 的情况下，通过了裁切、半透明、顶点透明度、非白色着色回退和恢复绘制检查。
+- [Forge 1.20.1 发布包](benchmarks/pbr/translucent/results/release06forge.txt)与完整版 AR、Oculus 和 Embeddium 同装，从关闭光影到开启再关闭，三段 GL 错误均为 0。光影包生效时由 AR 提交。
+- [半透明测试及逐次采样](benchmarks/pbr/translucent/README.md)对比的是两份内部构建。旧版在无光影下将半透明枪身交回 TaCZ，新版通过 Lite 提交。测量范围限于枪身 CPU 提交，不代表整帧收益，也没有与完整版 AR 比较帧率。
+- [AR 共存](benchmarks/pbr/coexist/README.md) · [光影路径](benchmarks/pbr/feedback/README.md) · [镜片](SCOPE-ANALYSIS.md) · [可选 HUD](HUD-TEST.md) · [下载测试资料](https://github.com/456322/TaCZ-AR-lite/releases/download/v0.6-beta/TaCZ-AR-lite-0.6-checks.zip)
+
 # 0.5 测试版 · 构建与验证
 
 0.5 是内部测试构建 0.5.2 的公开版本。Forge 和 NeoForge 均重新构建，各通过 51 项单元测试。逐项比对两个版本的 JAR 后确认，所有 Java 字节码完全相同，差异只有清单版本号和顶点着色器 gun.vsh 的换行符。实机测试使用 0.5.2，保留原始文件名、版本号和哈希值。下文中的 0.5.0、0.5.1 和 0.5.2 均为内部测试编号。
